@@ -153,27 +153,51 @@ cannot keep them secret.
 
 ### The brand mark and the icons
 
-The mark is the name twice on a deep violet: "Ashry" large in Poppins Black
-with an amber full stop, and عشري smaller underneath in Reem Kufi with its
-five dots in the same amber. `tools/make-icons.mjs` is the one source: it
-writes `Logo.html` (an `<svg><symbol id="ashry-mark">` the page includes
-once) and every PNG in `docs/` (`icon-180` full-bleed for iOS, `icon-192` /
-`icon-512` rounded, `icon-maskable-512` with the artwork inside the safe
-80%, `favicon-64`). Anywhere in the app draws it with
-`<svg class="mark"><use href="#ashry-mark"/></svg>`: the loader, the header
-on the home screen (`.shell__title--brand`) and the home hero. The words are
-outlines in `tools/assets/wordmark.json`, written by
-`tools/shape-wordmark.py` (fontTools + HarfBuzz, so the Arabic joins
-properly; the five dots are whatever the dotless spelling عسرى lacks) from
-the two fonts as downloaded from Google Fonts - the font files are not kept
-in the repo - so the mark needs no font and renders identically before Cairo
-loads, on a home screen and in the script. `npm run build:icons` in `tools/`
-(sharp rasterises the SVG). Do not edit `Logo.html` or the PNGs by hand.
+The mark is the owner's **Ashry family mark** (since 16 Oct 2026; the brand kit
+in `C:\Users\TPC\Apps Script\ashry-brand`, the foundation's OWNER.md *The
+owner's brand*): the linked AS, drawn as three round strokes - the A in ink
+`#0F1B2D` (white on a dark ground), its right leg running into the S in
+Gaming's orange `#F0641E` (`#F58A4E` on dark) - and «Gaming» beside it in the
+mark's own monoline letters. Every Ashry app carries the same mark with its
+own S colour and name; never stretch, recolour or mirror it (it stays left to
+right in Arabic too).
 
-The owner chose this design (number 28) from a sheet of 28 wordmarks on
-15 Sep 2026; the ع monogram it replaced is in the history before that commit.
+`tools/brand.mjs` holds the geometry and the colours, copied from the kit's
+`tools/build.mjs` so this repo builds on its own (copy them again if the kit
+changes). `tools/make-icons.mjs` (`npm run build:icons`) writes from it:
 
-**The icon has a version** (`iconVersion` in `tools/site.config.json`). The
+- `app/Logo.html`, the symbols the page includes once at the top of `<body>`:
+  `#ashry-mark` (the mark, its strokes coloured by `--mark-a` / `--mark-s`,
+  which the critical CSS in `Controller.html` sets for both themes; drawn with
+  `<svg class="mark"><use href="#ashry-mark"/></svg>`: the home header's
+  `.mark--title` and the intro's flight), `#ashry-icon` (the app icon: the mark
+  on its ink tile, `.mark--tile`, where the page shows what is on the home
+  screen: the icon banner, the install sheet, the new-icon steps, سكرو's card
+  backs), and the intro's parts `#ashry-a`, `#ashry-bar`, `#ashry-s`,
+  `#ashry-name`, each drawn on its own so the opening can build them. The
+  mark's symbol also carries the share card's colours (`data-ground`, the
+  ink in three stops; `data-on-dark-a` / `data-on-dark-s`), so the card
+  (`JS_ShareCard.html`) reads them rather than writing them again.
+- every PNG in `docs/`: `icon-180` full-bleed for iOS (it rounds the corners
+  itself), `icon-192` / `icon-512` rounded (22%), `icon-maskable-512` with the
+  mark inside the middle 52%, `favicon-64` the small mark (no crossbar, a
+  thicker stroke, as the kit's favicon). The kit's app icon exactly: the mark
+  in white and light orange on the ink tile.
+
+It also checks that the intro's lockup in `Controller.html` is drawn in the
+kit's box (the «Gaming» svg 338 units wide), since its percentages follow from
+it. `tools/make-og.mjs` draws the link previews from the same `brand.mjs`
+(*Room links*, notes/previews-errors.md): the app's is the kit's og-image (the
+lockup on the ink), a game's has the app icon small in its corner. The
+manifest's `background_color` and `theme_color` are the ink. Do not edit
+`Logo.html` or the PNGs by hand.
+
+Before it, from 15 Sep 2026, the mark was the name twice on a deep violet
+tile («Ashry.» over عشري, design 28 of a sheet of 28 wordmarks, drawn from
+font outlines by a `shape-wordmark.py`); it is in the history before the
+commit of 16 Oct 2026, with its six colourways.
+
+**The icon has a version** (`iconVersion` in `tools/site.config.json`; 4 since the family mark). The
 build puts it on every icon address (`icon-192.png?v=2`, in the head links and
 in `docs/manifest.webmanifest`, which it rewrites) and into the page as
 `window.ICON_VERSION`. A changed address is what makes Android refresh an
@@ -187,12 +211,6 @@ copy with saved names but no marker was added before the marker existed, so
 it counts as the old icon; a fresh install counts as the current one. "Later"
 snoozes a week; "Done" or "keep it" writes the current version. Bump
 `iconVersion` whenever the mark changes.
-
-The mark comes in six colourways (`VARIANTS` in the script: deep, violet,
-midnight, paper, ocean, sunset); `iconVariant` in `tools/site.config.json` is
-the one the app ships with (deep), and `node make-icons.mjs --preview <dir>`
-renders them all side by side to choose from. The words, the full stop and
-the dots are the same in every one - only the colours change.
 
 ### Putting it on the home screen
 

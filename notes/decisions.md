@@ -4,6 +4,19 @@ Moved from GEMINI.md on 30 Sep 2026. GEMINI.md keeps the rules that apply to eve
 
 ## From GEMINI.md: Decided, and why
 
+- **The brand is the Ashry family mark** (16 Oct 2026; the owner: every Ashry
+  app uses the one brand and its motion, the foundation's OWNER.md *The
+  owner's brand*). The linked AS with the S in Gaming's orange and «Gaming»
+  beside it replaces the violet «Ashry.» tile everywhere: the header, the
+  intro, the icons, the link previews, the share card (notes/site.md, *The
+  brand mark and the icons*). The intro keeps «the logo flies home» and the
+  slow-load scenes, and now opens as the family does: the mark builds, moves
+  aside for the name, rests, and lands on the header (notes/design.md, *The
+  intro*). The app's own colours (the arcade look, the screens' accents) are
+  unchanged. A room link, a reload into a game and reduced motion still get the
+  short fade (the app's decision of 16 Sep 2026: whoever comes for a room goes
+  straight in).
+
 - **على نفس الموجة (Wavelength) was removed** (the owner, 2 Oct 2026: "we don't need على نفس الموجة, remove it"). The owner's own exception to *Everything built stays*: the game is deleted, not hidden or switched off (`DisabledGames.js` is for a game being fixed). Its room game, TV screen, list, help and tests are gone; don't bring it back.
 
 - **Everything built stays, and motion is everywhere** (the owner, 26 Sep

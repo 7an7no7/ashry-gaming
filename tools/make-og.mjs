@@ -2,8 +2,8 @@
  * The pictures a room link shows when it is pasted into WhatsApp, Telegram,
  * Facebook or X (the link preview), and the names the preview's title uses.
  *
- *   docs/og/app.jpg        the brand mark on its violet (a room with no game yet)
- *   docs/og/<game>.jpg     one per room game: its colour and its drawn icon, the mark small
+ *   docs/og/app.jpg        the brand's lockup (the AS mark and «Gaming») on its ink (a room with no game yet)
+ *   docs/og/<game>.jpg     one per room game: its colour and its drawn icon, the app icon small
  *   docs/og/games.json     { app: { ar, en }, games: { <id>: { ar, en, img } } }
  *
  * The site worker (site-worker/src/index.js) reads games.json for /r/CODE?g=<game>.
@@ -18,7 +18,7 @@
  *   ICON_ART (JS_Core.html)        the drawn icons (64x64 SVG bodies)
  *   TRANSLATIONS (JS_Translations.html) the games' names
  *   Style.html                     each accent's colours
- *   Logo.html                      the brand mark
+ *   brand.mjs                      the brand mark (the same geometry make-icons.mjs draws Logo.html from)
  *
  * Run by build-site.mjs (makeOg), or alone: node make-og.mjs [out-dir]
  * Not in sw.js's list: a phone never downloads these.
@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import srcMod from './sources.cjs';
 import gameText from './game-text.cjs';
+import { LOCKUP, lockupWidth, markPaths, nameWord, tileSvg, GROUND, PAPER, S_DARK } from './brand.mjs';
 const { srcPath } = srcMod;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +52,6 @@ async function sources() {
   const words = gameText.readMerged('JS_Translations.html');   // with every game's own words
   const gamesJs = await readFile(srcPath('Games.js'), 'utf8');
   const style = await readFile(srcPath('Style.html'), 'utf8');
-  const logo = await readFile(srcPath('Logo.html'), 'utf8');
   const T = evalLiteral(literalAfter(words, 'const TRANSLATIONS = {', '  };'));
   const ART = evalLiteral(literalAfter(core, 'const ICON_ART = {', '  };'));
   // A room's list, as ROOM_HUB_GAMES (JS_Room.html) builds it.
@@ -61,9 +61,7 @@ async function sources() {
   for (const m of style.matchAll(/^\[data-accent="(\w+)"\]\s*\{\s*--accent:(#[0-9a-f]{6});\s*--accent-hover:(#[0-9a-f]{6})/gim)) {
     accents[m[1]] = [m[2], m[3]];
   }
-  const sym = /<symbol id="ashry-mark" viewBox="0 0 512 512">([\s\S]*?)<\/symbol>/.exec(logo);
-  if (!sym) throw new Error('make-og: the mark was not found in Logo.html');
-  return { T, ART, HUB, accents, mark: sym[1] };
+  return { T, ART, HUB, accents };
 }
 
 /** Darker by `k` (0..1), for the gradient's far corner. */
@@ -73,32 +71,29 @@ function shade(hex, k) {
   return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
-// The mark's ids are made unique per use (it holds gradients and a filter).
-const markAt = (mark, x, y, size, tag) =>
-  `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 512 512">` +
-  `<clipPath id="mclip-${tag}"><rect width="512" height="512" rx="112"/></clipPath>` +
-  `<g clip-path="url(#mclip-${tag})">${mark.replace(/ashry-(\w+)-m\b/g, `ashry-$1-${tag}`)}</g></svg>`;
+/** The app icon (the mark on its ink tile) at (x, y), `size` px. */
+const iconAt = (x, y, size) =>
+  `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100">${tileSvg().replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
 
-function appSvg(mark) {
-  const size = 440;
+/** The brand kit's og-image: the lockup, white A and name, the light S, on the ink. */
+function appSvg() {
+  const w = lockupWidth(), scale = 640 / w;
+  const x = (W - w * scale) / 2, y = (H - LOCKUP.height * scale) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5b21b6"/><stop offset="0.55" stop-color="#3b1680"/><stop offset="1" stop-color="#1e0b4a"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
-      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.45"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="${GROUND[0]}"/><stop offset="1" stop-color="${GROUND[1]}"/>
     </radialGradient>
   </defs>
-  <rect width="${W}" height="${H}" fill="url(#bg)"/>
   <rect width="${W}" height="${H}" fill="url(#glow)"/>
-  <circle cx="1080" cy="560" r="230" fill="#fbbf24" fill-opacity="0.10"/>
-  <circle cx="110" cy="70" r="160" fill="#ffffff" fill-opacity="0.06"/>
-  ${markAt(mark, (W - size) / 2, (H - size) / 2, size, 'a')}
+  <g transform="translate(${x} ${y}) scale(${scale})">
+    <g transform="translate(${LOCKUP.markX} 0)">${markPaths(PAPER, S_DARK)}</g>
+    <g transform="translate(${LOCKUP.nameX} ${LOCKUP.nameY})">${nameWord(PAPER).svg}</g>
+  </g>
 </svg>`;
 }
 
-function gameSvg(art, colours, mark) {
+function gameSvg(art, colours) {
   const [a, b] = colours;
   const icon = 400;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
@@ -118,7 +113,7 @@ function gameSvg(art, colours, mark) {
   <circle cx="1090" cy="590" r="240" fill="#ffffff" fill-opacity="0.07"/>
   <circle cx="90" cy="40" r="170" fill="#ffffff" fill-opacity="0.06"/>
   <g filter="url(#sh)"><svg x="${(W - icon) / 2}" y="${(H - icon) / 2}" width="${icon}" height="${icon}" viewBox="0 0 64 64">${art}</svg></g>
-  ${markAt(mark, 44, H - 44 - 120, 120, 'g')}
+  ${iconAt(44, H - 44 - 120, 120)}
 </svg>`;
 }
 
@@ -126,14 +121,14 @@ const jpeg = (svg) => sharp(Buffer.from(svg)).jpeg({ quality: 80, mozjpeg: true 
 
 /** Writes out/og/*. Returns { files, bytes, skipped }. */
 export async function makeOg(out) {
-  const { T, ART, HUB, accents, mark } = await sources();
+  const { T, ART, HUB, accents } = await sources();
   const dir = path.join(out, 'og');
   await mkdir(dir, { recursive: true });
   let bytes = 0, files = 0;
   const skipped = [];
   const put = async (name, buf) => { await writeFile(path.join(dir, name), buf); bytes += buf.length; files++; };
 
-  await put('app.jpg', await jpeg(appSvg(mark)));
+  await put('app.jpg', await jpeg(appSvg()));
   const games = {};
   for (const g of HUB) {
     const name = { ar: T.ar[g.key] || '', en: T.en[g.key] || '' };
@@ -142,7 +137,7 @@ export async function makeOg(out) {
     let img = 'app.jpg';
     if (art && colours) {
       img = `${g.id}.jpg`;
-      await put(img, await jpeg(gameSvg(art, colours, mark)));
+      await put(img, await jpeg(gameSvg(art, colours)));
     } else {
       skipped.push(g.id);   // an emoji icon (none today): the app's picture, the game's name in the title
     }

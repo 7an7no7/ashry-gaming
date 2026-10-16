@@ -3,7 +3,7 @@
    A RESULT YOU CAN SEND — the share card
    ----------------------------------------------------------------------------
    A result told as text is a wall of characters in WhatsApp. This draws the
-   same result as a picture the table actually looks at: the app's violet
+   same result as a picture the table actually looks at: the brand's ink
    ground, the brand mark, the game's name, up to eight rows of name and score,
    and the link at the foot.
 
@@ -17,38 +17,34 @@
    what the app did before this existed, so nobody loses anything.
 
    The colours are read off the mark in the page (Logo.html) rather than
-   written again here, so the card follows whatever colourway the app ships
-   with. Arabic is drawn with ctx.direction = 'rtl'; every browser the app
+   written again here, so the card follows the brand kit the mark is drawn
+   from. Arabic is drawn with ctx.direction = 'rtl'; every browser the app
    supports shapes and joins it on a canvas the same way it does in the DOM.
    ========================================================================== */
 
 const SHARE_CARD = { w: 1080, h: 1920, maxRows: 8, hardMaxRows: 10 };
 
 /**
- * The brand's colours, taken from the mark's own gradient in Logo.html: the
- * three violet stops of the ground, the amber of the full stop, and the ink.
- * Falls back to the deep colourway if the mark is not on the page.
+ * The brand's colours, read off the mark in Logo.html (written by
+ * tools/make-icons.mjs from the brand kit): the ink ground with its two
+ * corners, the S's colour on a dark ground for the scores, white for the words.
+ * Falls back to the same values if the mark is not on the page.
  */
 function shareCardColours() {
   const mark = document.getElementById('ashry-mark');
-  const stops = mark ? [...mark.querySelectorAll('#ashry-g-m stop')].map(s => s.getAttribute('stop-color')) : [];
-  // The full stop after the name. The mark also carries two white circles as
-  // light, so the coloured one is the one that isn't the ink.
-  const token = mark && [...mark.querySelectorAll('circle[fill^="#"]')]
-    .map(c => c.getAttribute('fill'))
-    .find(f => f && f.toLowerCase() !== '#ffffff');
+  const ground = ((mark && mark.getAttribute('data-ground')) || '').split(' ').filter(Boolean);
   return {
-    ground: stops.length === 3 ? stops : ['#6d28d9', '#4c1d95', '#2e1065'],
-    token: token || '#fbbf24',
+    ground: ground.length === 3 ? ground : ['#1B2C47', '#0F1B2D', '#08111F'],
+    token: (mark && mark.getAttribute('data-on-dark-s')) || '#F58A4E',
     ink: '#ffffff'
   };
 }
 
 /**
  * The mark as an image the canvas can draw. The page holds it as an inline
- * <symbol>, which a canvas cannot use directly, so its contents are wrapped in
- * a standalone <svg> and handed over as a data URL - the gradients and the
- * shadow are defined inside the symbol, so they travel with it, and a data URL
+ * <symbol>, which a canvas cannot use directly, so its paths are wrapped in a
+ * standalone <svg> and handed over as a data URL, with the colours it takes on
+ * a dark ground (the symbol's paths read --mark-a / --mark-s); a data URL
  * leaves the canvas untainted. Resolves to null rather than throwing: a card
  * without the mark is better than no card.
  */
@@ -56,7 +52,9 @@ function shareCardMark() {
   return new Promise((resolve) => {
     const symbol = document.getElementById('ashry-mark');
     if (!symbol || !symbol.innerHTML) return resolve(null);
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">' +
+    const a = symbol.getAttribute('data-on-dark-a') || '#FFFFFF';
+    const s = symbol.getAttribute('data-on-dark-s') || '#F58A4E';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" style="--mark-a:' + a + ';--mark-s:' + s + '">' +
                 symbol.innerHTML + '</svg>';
     const img = new Image();
     img.onload = () => resolve(img);
@@ -125,8 +123,7 @@ async function drawShareCard(o) {
   ctx.direction = rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'middle';
 
-  // The ground, corner to corner, and a soft light in the top corner - the
-  // same shape as the mark's own highlight.
+  // The ground, corner to corner, and a soft light in the top corner.
   const ground = ctx.createLinearGradient(0, 0, SHARE_CARD.w, H);
   ground.addColorStop(0, c.ground[0]);
   ground.addColorStop(0.52, c.ground[1]);

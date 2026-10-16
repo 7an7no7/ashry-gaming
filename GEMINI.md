@@ -152,6 +152,7 @@ content decisions (words cut, kept, spelled) in `notes/content.md`.
 
 **The home and the screens**
 - **The look is «د · أركيد», a game store** (26 Sep 2026): colour ١ is the light theme, ٢ the dark one (*The design system*).
+- **The brand is the Ashry family mark** (16 Oct 2026): the linked AS, Gaming's orange S, «Gaming» beside it, from `tools/brand.mjs` (the brand kit's); the intro builds it and flies it home (`notes/site.md`, `notes/design.md`).
 - **Every home section says what is in it** (21 Sep 2026): a new game goes in the section whose name is true of it (لاتنين على موبايل, كلمات وأسئلة لوحدك…).
 - **A section of one game is a spotlight** (21 Sep 2026): drawn wide (`catalogSpotlight`), with no extra code.
 - **ورق وطاولة holds سكرو, أونو and الدومينو as three normal cards** (21 Sep 2026).

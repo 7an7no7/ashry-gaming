@@ -181,18 +181,34 @@ home's cards rising in sequence. Nothing in it moves by itself; keep it that
 way, and keep any new polish in that section rather than scattered.
 
 **The intro** is what the page opens on, chosen by the owner from three
-takes on 16 Sep 2026 ("the logo flies home"). `#app-loader` and its first-paint
-styles are the critical CSS in `Controller.html`, so they are on screen before
-any script: the mark settles, a line draws under it and shimmers for as long
-as a slow phone is still loading, the name appears. A tiny inline script right
+takes on 16 Sep 2026 ("the logo flies home"), and since 16 Oct 2026 the Ashry
+family's opening (the brand kit's `web/ashry-mark.css` and `ashry-loading.js`
+`splash.ready`; the foundation's module premium-motion, moment 1; the owner on
+the HR app's: «feels premium»). `#app-loader` and its first-paint styles are
+the critical CSS in `Controller.html`, so they are on screen before any
+script: the AS mark builds centred - the A draws (0.5 s), the crossbar slides
+in, the S writes itself - then moves aside (at 1.28 s, 0.55 s) while «Gaming»
+appears beside it, and the name «عشرى جيمينج» / "Ashry Gaming" under them
+(1.58 s); the lockup rests. The lockup is two svgs side by side in the kit's
+466 × 136 box (`.intro__mk`, `.intro__nm`, drawn from Logo.html's parts), so
+the move aside and the name's entrance are transforms of whole elements that
+the compositor plays while the scripts load (a `<g>`'s transform waited for
+them: the mark sat centred for a second on the first try); only the strokes'
+drawing (`stroke-dashoffset`) runs on the page. A tiny inline script right
 after it applies the saved theme and language (`gameTrackerState_v1`) so the
 intro doesn't switch halfway, and notes `INTRO_T0`. `initializeApp` calls
 `introExit` once `loadFromLocal` has settled which screen the app opens on.
-On the home, and no sooner than `INTRO_MIN_MS` after the intro went up, the
-mark flies (Web Animations, measured with `getBoundingClientRect`) onto the
-header's `.mark--title`, which stays `visibility: hidden` under
-`body.intro-flying` until it lands; the ground fades and `body.intro-reveal`
-raises the home and the nav. Anywhere else - a game or a room restored by a
+On the home, and no sooner than `INTRO_MIN_MS` (2450, the kit's `splashMin`:
+the opening is never cut short) after the intro went up, a copy of the mark
+(`.intro__fly`, a `<use href="#ashry-mark">`) stands on the lockup's, measured
+by its screen matrix, and flies (Web Animations, 750 ms) onto the header's
+`.mark--title`, which stays `visibility: hidden` under `body.intro-flying`
+until it lands; «Gaming» and the name fade, the ground fades and
+`body.intro-reveal` raises the home and the nav. The intro's ground is the
+page's own (light or dark), so the mark needs no change of colour on the way.
+Settings → الحركة is read by the intro's first script: مقفولة shows the
+finished lockup still (`is-still`), شغّالة plays it on a device set to reduce
+motion (`is-moving`). Anywhere else - a game or a room restored by a
 reload, a `?room=` link, the install steps, a hidden tab, reduced motion - and
 after a tap on the intro (`skipIntro`), it is a short fade. Every step runs on
 a timer, and `initializeApp` sets a safety fade too.

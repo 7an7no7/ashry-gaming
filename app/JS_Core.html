@@ -1471,16 +1471,18 @@
 }
 
   /* --- The intro ---------------------------------------------------------------
-     The page opens on the brand mark (#app-loader, drawn by the critical CSS in
-     Controller.html before any script runs). Once the app is ready, and no
-     sooner than INTRO_MIN_MS after the intro went up, the mark flies into its
-     place in the home header while the ground fades and the home rises in under
+     The page opens on the brand's opening (#app-loader, drawn by the critical CSS
+     in Controller.html before any script runs): the AS mark builds, moves aside
+     while «Gaming» appears, and the lockup rests. Once the app is ready, and no
+     sooner than INTRO_MIN_MS after the intro went up (the opening is never cut
+     short: the brand kit's splashMin), the mark flies into its place in the home
+     header while the name fades, the ground fades and the home rises in under
      it. It only flies when the app opens on the home screen: a reload that lands
      in a game or a room, a join link, a phone set to reduce motion, a hidden
      tab, or a tap on the intro all get a quick fade instead. Every step runs on
      a timer - an animation event is never the only path (see GEMINI.md). */
-  const INTRO_MIN_MS = 1300;
-  const INTRO_FLIGHT_MS = 800;
+  const INTRO_MIN_MS = 2450;
+  const INTRO_FLIGHT_MS = 750;
   const intro = { state: 'waiting', skip: false, timers: [], flight: null };
 
   function introLater(fn, ms) { intro.timers.push(setTimeout(fn, ms)); }
@@ -1513,27 +1515,33 @@
   function introFly() {
     if (intro.state !== 'leaving') return;
     const loader = document.getElementById('app-loader');
-    const mark = loader && loader.querySelector('.mark--loader');
+    // The mark's 100-unit box inside the lockup, where it is on the screen.
+    const box = loader && loader.querySelector('.intro__mk > g');
+    const ctm = box && typeof box.getScreenCTM === 'function' ? box.getScreenCTM() : null;
     const target = document.querySelector('#app-title .mark--title');
     const landing = target ? target.getBoundingClientRect() : null;
+    const fly = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     // Somewhere else by now (a room link resumed), or nowhere to land: just fade.
-    if (!mark || !landing || !landing.width || appState.currentView !== 'menu' || typeof mark.animate !== 'function') {
+    if (!ctm || !ctm.a || !landing || !landing.width || appState.currentView !== 'menu' || typeof fly.animate !== 'function') {
       introFade(350);
       return;
     }
-    mark.style.animation = 'none';
-    // The centre from the screen; the size from the style, because the entrance
-    // may still be scaling the mark (a slow phone, a tab that wasn't painting)
-    // and a scale taken from a shrunken rect lands it too big.
-    const from = mark.getBoundingClientRect();
-    const size = parseFloat(getComputedStyle(mark).width) || from.width;
-    const dx = (landing.left + landing.width / 2) - (from.left + from.width / 2);
-    const dy = (landing.top + landing.height / 2) - (from.top + from.height / 2);
+    // A copy of the mark stands on the lockup's and flies (the lockup's own is hidden
+    // under .is-flying); the theme is the page's, so its colours are already the header's.
+    // Its place from the screen matrix, at rest: the build and the move aside are over.
+    const from = { x: ctm.e, y: ctm.f, size: 100 * ctm.a };
+    fly.setAttribute('viewBox', '0 0 100 100');
+    fly.setAttribute('aria-hidden', 'true');
+    fly.setAttribute('class', 'intro__fly');
+    fly.style.cssText = 'position:fixed;left:' + from.x + 'px;top:' + from.y + 'px;width:' + from.size + 'px;height:' + from.size +
+      'px;transform-origin:0 0;pointer-events:none;margin:0';
+    fly.innerHTML = '<use href="#ashry-mark"/>';
+    loader.appendChild(fly);
     document.body.classList.add('intro-flying');
     loader.classList.add('is-flying');
-    intro.flight = mark.animate(
-      [{ transform: 'none' }, { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + (landing.width / size) + ')' }],
-      { duration: INTRO_FLIGHT_MS, easing: 'cubic-bezier(0.7, 0, 0.2, 1)', fill: 'forwards' }
+    intro.flight = fly.animate(
+      [{ transform: 'none' }, { transform: 'translate(' + (landing.left - from.x) + 'px, ' + (landing.top - from.y) + 'px) scale(' + (landing.width / from.size) + ')' }],
+      { duration: INTRO_FLIGHT_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' }
     );
     introLater(() => document.body.classList.add('intro-reveal'), 320);
     introLater(() => introDone(loader), INTRO_FLIGHT_MS - 10);

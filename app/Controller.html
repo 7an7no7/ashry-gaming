@@ -12,7 +12,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 
-    <meta name="theme-color" content="#6366f1">
+    <meta name="theme-color" content="#f8fafc">
     <meta name="mobile-web-app-capable" content="yes">
     <!-- PWA-READY -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,11 +37,17 @@
     </script>
 
     <style>
-      /* The intro, there before any script runs: the mark settles, a line draws
-         under it (and shimmers while a slow phone is still loading), the name
-         appears. Its exit - the mark flying into the home header - is introExit
-         in JS_Core.html. The ground is its own layer, so it can fade while the
-         mark is still flying. */
+      /* The brand mark's colours (Logo.html's symbols read them): the A in ink, white on
+         dark; the S in Gaming's orange, lighter on dark (the owner's Ashry family mark,
+         16 Oct 2026, tools/brand.mjs). */
+      :root { --mark-a: #0F1B2D; --mark-s: #F0641E; }
+      .dark { --mark-a: #FFFFFF; --mark-s: #F58A4E; }
+      /* The intro, there before any script runs, as the brand kit's opening
+         (ashry-brand/web/ashry-mark.css): the mark builds centred - the A, the
+         crossbar, the S writing itself - then moves aside while «Gaming» appears
+         beside it, and the name under them; the lockup rests. Its exit - the mark
+         flying into the home header - is introExit in JS_Core.html. The ground is its
+         own layer, so it can fade while the mark is still flying. */
       #app-loader {
         position: fixed;
         inset: 0;
@@ -55,35 +61,54 @@
       }
       #app-loader .intro__ground { position: absolute; inset: 0; z-index: -1; background-color: #f8fafc; }
       .dark #app-loader .intro__ground { background-color: #0f172a; }
-      #app-loader .mark--loader { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 18px 40px -12px rgba(76, 29, 149, 0.55); animation: intro-mark 700ms cubic-bezier(0.2, 1.3, 0.35, 1) 80ms both; }
-      #app-loader .intro__line { display: block; width: 132px; height: 4px; margin-top: 22px; border-radius: 4px; background: linear-gradient(90deg, #6d28d9 0%, #a78bfa 50%, #6d28d9 100%); background-size: 200% 100%; animation: intro-line 620ms cubic-bezier(0.65, 0, 0.35, 1) 560ms both, intro-shimmer 1.6s linear 1.6s infinite; }
-      .loader-title { margin: 14px 0 0; font-family: 'Cairo', sans-serif; font-size: 22px; font-weight: 900; color: #1e293b; animation: intro-word 480ms ease-out 820ms both; }
-      .dark .loader-title { color: #ffffff; }
+      /* The lockup's box is the kit's, 466 x 136 units: the mark's svg is its first 112 (the mark
+         at 6), «Gaming»'s the 338 from 128 (make-icons.mjs checks the 338). Two svgs, so the move
+         aside and the name's entrance are transforms of whole elements, which the compositor
+         plays while the page's scripts load (a <g>'s transform waits for them). The mark starts
+         177 units right of its place (the box's middle less the mark's: 158% of its 112), so it
+         builds centred. */
+      #app-loader .intro__lockup { position: relative; width: min(80vw, max(420px, 50vmin)); aspect-ratio: 466 / 136; flex: none; }
+      .intro__lockup svg { position: absolute; top: 0; height: 100%; overflow: visible; }
+      .intro__mk { left: 0; width: 24.034%; }
+      .intro__nm { left: 27.468%; width: 72.532%; }
+      .intro__a { stroke-dasharray: 130; stroke-dashoffset: 130; animation: intro-draw 500ms cubic-bezier(0.65, 0, 0.35, 1) 80ms forwards; }
+      .intro__bar { transform-box: fill-box; transform-origin: 0 50%; transform: scaleX(0); animation: intro-bar 300ms cubic-bezier(0.34, 1.3, 0.64, 1) 480ms forwards; }
+      .intro__s { stroke-dasharray: 147; stroke-dashoffset: 147; animation: intro-draw 600ms cubic-bezier(0.65, 0, 0.35, 1) 530ms forwards; }
+      .intro__mk { transform: translateX(158.036%); animation: intro-aside 550ms cubic-bezier(0.65, 0, 0.35, 1) 1280ms forwards; }
+      .intro__nm { opacity: 0; transform: translateX(-7.1%); animation: intro-name 500ms ease-out 1530ms forwards; }
+      .loader-title { margin: 18px 0 0; font-family: 'Cairo', sans-serif; font-size: max(20px, 2.4vmin); font-weight: 800; color: #334155; animation: intro-word 480ms ease-out 1580ms both; }
+      .dark .loader-title { color: #cbd5e1; }
       /* A room link: where it is going, under the name (the owner's pick 1249); the slow-load scene says it as its first line instead. */
-      .loader-room { margin: 6px 0 0; padding: 0 16px; font-family: 'Cairo', sans-serif; font-size: 16px; font-weight: 700; color: #6d28d9; text-align: center; animation: intro-word 480ms ease-out 900ms both; }
-      .dark .loader-room { color: #c4b5fd; }
+      .loader-room { margin: 6px 0 0; padding: 0 16px; font-family: 'Cairo', sans-serif; font-size: 16px; font-weight: 700; color: #C2410C; text-align: center; animation: intro-word 480ms ease-out 1660ms both; }
+      .dark .loader-room { color: #F58A4E; }
       #app-loader.has-scene .loader-room { display: none; }
-      #app-loader.is-flying .intro__line, #app-loader.is-flying .loader-title, #app-loader.is-flying .loader-room { animation: intro-fade 260ms ease-out forwards; }
+      #app-loader.is-flying .intro__mk { visibility: hidden; }
+      #app-loader.is-flying .intro__nm, #app-loader.is-flying .loader-title, #app-loader.is-flying .loader-room { animation: intro-fade 260ms ease-out forwards; }
       #app-loader.is-flying .intro__ground { opacity: 0; transition: opacity 560ms ease-out 240ms; }
-      @keyframes intro-mark { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
-      @keyframes intro-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-      @keyframes intro-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+      @keyframes intro-draw { to { stroke-dashoffset: 0; } }
+      @keyframes intro-bar { to { transform: scaleX(1); } }
+      @keyframes intro-aside { to { transform: none; } }
+      @keyframes intro-name { to { opacity: 1; transform: none; } }
       @keyframes intro-word { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
       @keyframes intro-fade { from { opacity: 1; } to { opacity: 0; } }
-      /* The season beside the mark (1253, look A): a lantern in Ramadan, amber dots in the Eid.
-         .intro__season is a zero-size anchor at the mark's top centre (introSeason below). */
+      /* The season over the lockup (1253, look A): a lantern in Ramadan, dots in the Eid.
+         .intro__season is a zero-size anchor at the lockup's top centre (introSeason below);
+         --hw is half the lockup's width, so the lantern hangs over its reading-start end. */
       #app-loader .intro__season { position: relative; width: 0; height: 0; flex: none; }
       #app-loader.is-flying .intro__season { animation: intro-fade 260ms ease-out forwards; }
-      .intro__pend { position: absolute; top: -108px; right: -132px; width: 44px; padding-top: 120px; transform-origin: 50% 0; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); animation: intro-pend 2.4s ease-in-out 250ms both; }
-      .is-ltr .intro__pend { right: auto; left: -132px; }
+      .intro__pend { position: absolute; top: -216px; right: calc(-1 * var(--hw, 150px) + 4px); width: 44px; padding-top: 120px; transform-origin: 50% 0; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); animation: intro-pend 2.4s ease-in-out 250ms both; }
+      .is-ltr .intro__pend { right: auto; left: calc(-1 * var(--hw, 150px) + 4px); }
       .intro__pend::before { content: ''; position: absolute; left: 21px; top: 0; width: 2px; height: 122px; background: linear-gradient(rgba(167, 139, 250, 0), #a78bfa); }
       .intro__pend svg { display: block; width: 44px; height: 88px; overflow: visible; }
-      .intro__season i { position: absolute; left: 0; top: 0; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.6); opacity: var(--o); transform: translate(var(--x), var(--y)); animation: intro-dot 900ms cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+      .intro__season i { position: absolute; left: 0; top: 0; border-radius: 50%; background: #F58A4E; box-shadow: 0 0 8px rgba(245, 138, 78, 0.6); opacity: var(--o); transform: translate(var(--x), var(--y)); animation: intro-dot 900ms cubic-bezier(0.2, 1.2, 0.4, 1) both; }
       @keyframes intro-pend { 0% { opacity: 0; transform: translateY(-150px); } 22% { opacity: 1; transform: none; } 38% { transform: rotate(-12deg); } 54% { transform: rotate(7deg); } 70% { transform: rotate(-3.5deg); } 86% { transform: rotate(1.5deg); } 100% { transform: none; } }
-      @keyframes intro-dot { from { opacity: 0; transform: translate(45px, 51px) scale(0.3); } to { opacity: var(--o); transform: translate(var(--x), var(--y)); } }
+      @keyframes intro-dot { from { opacity: 0; transform: translate(0, 40px) scale(0.3); } to { opacity: var(--o); transform: translate(var(--x), var(--y)); } }
+      /* Reduced motion (or Settings → الحركة → مقفولة, read in the first script below:
+         is-still; شغّالة is is-moving): the finished lockup, nothing moves. */
       @media (prefers-reduced-motion: reduce) {
-        #app-loader .mark--loader, #app-loader .intro__line, .loader-title, .loader-room, .intro__pend, .intro__season i { animation: none; }
+        #app-loader:not(.is-moving) :is(.intro__a, .intro__bar, .intro__s, .intro__mk, .intro__nm, .loader-title, .loader-room, .intro__pend, .intro__season i) { animation: none; stroke-dashoffset: 0; transform: none; opacity: 1; }
       }
+      #app-loader.is-still :is(.intro__a, .intro__bar, .intro__s, .intro__mk, .intro__nm, .loader-title, .loader-room, .intro__pend, .intro__season i) { animation: none; stroke-dashoffset: 0; transform: none; opacity: 1; }
     </style>
 
     <!-- Before the build's script at the end of <head>, which takes ?room= off the address:
@@ -127,8 +152,12 @@
     <!-- The intro. A tap skips it (skipIntro, once the scripts have arrived). -->
     <div id="app-loader" onclick="if (window.skipIntro) skipIntro()">
         <div class="intro__ground"></div>
-        <svg class="mark mark--loader" aria-hidden="true"><use href="#ashry-mark"/></svg>
-        <span class="intro__line" aria-hidden="true"></span>
+        <!-- The lockup, drawn from Logo.html's parts: the mark (.intro__mk: the A, the crossbar,
+             the S) and «Gaming» (.intro__nm). A logo, so it is never mirrored. -->
+        <div class="intro__lockup" aria-hidden="true">
+          <svg class="intro__mk" viewBox="0 0 112 136"><g transform="translate(6 0)"><use href="#ashry-a" class="intro__a"/><use href="#ashry-bar" class="intro__bar"/><use href="#ashry-s" class="intro__s"/></g></svg>
+          <svg class="intro__nm" viewBox="128 0 338 136"><use href="#ashry-name" x="128" y="6"/></svg>
+        </div>
         <h2 class="loader-title" data-i18n="title">عشرى جيمينج</h2>
     </div>
     <script>
@@ -141,6 +170,12 @@
           var saved = JSON.parse(localStorage.getItem('gameTrackerState_v1') || 'null');
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (saved ? saved.isDarkMode : prefersDark) document.body.classList.add('dark');
+          // Settings → الحركة (ashryMotion): مقفولة stills the opening, شغّالة plays it on a
+          // device set to reduce motion (applyMotionPref does the same for the app, later).
+          var motion = localStorage.getItem('ashryMotion');
+          var loader0 = document.getElementById('app-loader');
+          if (loader0 && motion === 'off') loader0.className += ' is-still';
+          if (loader0 && motion === 'on') loader0.className += ' is-moving';
           if (saved && saved.lang === 'en') {
             var title = document.querySelector('#app-loader .loader-title');
             if (title) title.textContent = 'Ashry Gaming';
@@ -172,12 +207,14 @@
         // ?season=ramadan|eid shows one on a local preview only; a test calls introSeason(kind).
         try {
           var season = window.introSeason = function (kind) {
-            var L = document.getElementById('app-loader'), mk = L && L.querySelector('.mark--loader');
+            var L = document.getElementById('app-loader'), mk = L && L.querySelector('.intro__lockup');
             if (!mk || (kind !== 'ramadan' && kind !== 'eid') || L.querySelector('.intro__season')) return;
             var sv = JSON.parse(localStorage.getItem('gameTrackerState_v1') || 'null');
             var a = document.createElement('div');
             a.className = 'intro__season' + (sv && sv.lang === 'en' ? ' is-ltr' : '');
             a.setAttribute('aria-hidden', 'true');
+            var hw = Math.round((mk.getBoundingClientRect().width || 300) / 2);
+            a.style.setProperty('--hw', hw + 'px');
             if (kind === 'ramadan') {
               a.innerHTML = '<div class="intro__pend"><svg viewBox="0 0 48 96"><radialGradient id="intro-glow"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffcc4d" stop-opacity=".5"/><stop offset="1" stop-color="#ffcc4d" stop-opacity="0"/></radialGradient><circle cx="24" cy="54" r="30" fill="url(#intro-glow)"/>' +
                 '<circle cx="24" cy="7" r="5" fill="none" stroke="#d4a52c" stroke-width="2.6"/><path d="M12 26Q24 8 36 26Z" fill="#e0b040" stroke="#5a3a08" stroke-width="1.2"/>' +
@@ -188,9 +225,10 @@
             } else {
               var h = '', r = 5;
               var rnd = function () { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+              var hh = Math.round(hw * 136 / 466);
               for (var i = 0; i < 26; i++) {
-                var ang = rnd() * 6.283, d = 80 + rnd() * 70, z = Math.round(5 + rnd() * 7);
-                h += '<i style="--x:' + Math.round(Math.cos(ang) * d) + 'px;--y:' + Math.round(56 + Math.sin(ang) * d * 0.8) + 'px;--o:' + (0.55 + rnd() * 0.45).toFixed(2) +
+                var ang = rnd() * 6.283, d = 1.12 + rnd() * 0.4, z = Math.round(5 + rnd() * 7);
+                h += '<i style="--x:' + Math.round(Math.cos(ang) * d * hw) + 'px;--y:' + Math.round(hh + Math.sin(ang) * d * (hh + 30)) + 'px;--o:' + (0.55 + rnd() * 0.45).toFixed(2) +
                   ';width:' + z + 'px;height:' + z + 'px;margin:-' + z / 2 + 'px;animation-delay:' + (700 + i * 28) + 'ms"></i>';
               }
               a.innerHTML = h;
@@ -300,7 +338,6 @@
     <style>
       #intro-scene { height: 0; opacity: 0; pointer-events: none; transition: height .5s cubic-bezier(.2,.8,.2,1), opacity .45s ease .1s; }
       #app-loader.has-scene #intro-scene { height: 128px; opacity: 1; }
-      #app-loader.has-scene .intro__line { opacity: 0; transition: opacity .4s; }
       #app-loader #intro-scene.is-leaving { opacity: 0; transition: opacity .25s; }
       #intro-scene.is-still, #intro-scene.is-still * { animation: none !important; transition: none !important; }
       .isc { position: relative; width: 200px; height: 72px; margin: 16px auto 0; }
@@ -558,7 +595,7 @@
       <!-- iPhone only, and only when the copy on the home screen was added with
            an older icon: checkIconBanner in JS_Utils.html. -->
       <aside id="icon-banner" class="icon-banner hidden" aria-live="polite">
-        <svg class="mark mark--banner" aria-hidden="true"><use href="#ashry-mark"/></svg>
+        <svg class="mark mark--tile mark--banner" aria-hidden="true"><use href="#ashry-icon"/></svg>
         <div class="icon-banner__text">
           <b data-i18n="icon_banner_title">أيقونة التطبيق اتجددت</b>
           <span data-i18n="icon_banner_text">عشان تظهر على شاشتك الرئيسية، لازم تمسح التطبيق وتضيفه تاني.</span>
@@ -3221,7 +3258,7 @@
     <!-- Put it on the home screen: asked once a visit on a phone's browser (JS_Utils.html). -->
     <div id="install-help-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('install-help-modal')">
       <div class="modal-content modal-content--simple" data-accent="violet">
-        <svg class="mark install-sheet__icon" aria-hidden="true"><use href="#ashry-mark"/></svg>
+        <svg class="mark mark--tile install-sheet__icon" aria-hidden="true"><use href="#ashry-icon"/></svg>
         <div class="sheet__title" data-i18n="inst_title">خلّيه تطبيق على موبايلك</div>
         <ul class="install-perks">
           <li><span class="install-perks__icon" aria-hidden="true">📱</span><span data-i18n="inst_perk_full">يفتح على الشاشة كلها زي أي تطبيق، من غير شريط المتصفح</span></li>
@@ -4520,7 +4557,7 @@
     <!-- The new icon on an iPhone home screen: the steps, since iOS cannot do it for us. -->
     <div id="icon-steps-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('icon-steps-modal')">
       <div class="modal-content modal-content--simple">
-        <svg class="mark mark--hero" style="margin: 0 auto" aria-hidden="true"><use href="#ashry-mark"/></svg>
+        <svg class="mark mark--tile mark--hero" style="margin: 0 auto" aria-hidden="true"><use href="#ashry-icon"/></svg>
         <div class="sheet__title" data-i18n="icon_steps_title">الأيقونة الجديدة على شاشتك</div>
         <p class="sheet__subtitle" data-i18n="icon_steps_sub">الآيفون بيحفظ الأيقونة مرة واحدة وقت الإضافة، ومفيش طريقة تتغير لوحدها. الخطوات دقيقة واحدة:</p>
         <ol class="modal-list icon-steps">

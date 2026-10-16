@@ -12,11 +12,16 @@
    with a .game-hero drawn from the same entry.
    ========================================================================== */
 
-/* --- The mark (Logo.html; <use href="#ashry-mark">) --- */
-.mark { display: inline-block; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 22%; }
-.mark--title { display: none; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; margin-inline-end: var(--sp-2); vertical-align: -0.4em; }
+/* --- The mark (Logo.html): <use href="#ashry-mark"> the AS mark in the page's colours
+   (--mark-a, --mark-s), <use href="#ashry-icon"> the app icon (.mark--tile) where the
+   page shows what is on the home screen --- */
+.mark { display: inline-block; flex: none; width: 2.5rem; height: 2.5rem; overflow: visible; }
+.mark--tile { border-radius: 22%; }
+.dark .mark--tile { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.mark--title { display: none; width: 1.75rem; height: 1.75rem; margin-inline-end: var(--sp-2); vertical-align: -0.4em; }
 .shell__title--brand .mark--title { display: inline-block; }
-.mark--hero { width: 3.5rem; height: 3.5rem; border-radius: 1rem; box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.5); }
+.mark--hero { width: 3.5rem; height: 3.5rem; box-shadow: 0 10px 22px -8px rgba(15, 27, 45, 0.45); }
+.dark .mark--hero { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 22px -8px rgba(0, 0, 0, 0.6); }
 
 /* --- Home hero: the brand, and the three ways to play together --- */
 .home-hero {

@@ -38,12 +38,20 @@ TV_GAMES.boggle), `boggle.text.js` (its words and rules).
   word: if the whole trace is a listed word it is that word, else the ال is dropped (`boggleResolve`).
 - **The vote**: only a word not in the lists that *nobody else* found goes to it (a shared one scores 0
   anyway). Everyone in the round but its writer says أيوه / لأ; more yes than no counts it (a tie is no);
-  with nobody else to ask, the host says. It closes when all have said, after 20 s + 5 s a word (at most
+  nobody is ever asked about their own word, and a screen (a TV host) never votes (the owner's D2,
+  11 Dec 2026; it used to fall back to the host, who then approved their own word, or to a TV with no
+  buttons). It closes when all have said, after 20 s + 5 s a word (at most
   60 s), or on the host's «اقفل التصويت». An accepted word goes to the Stop word log
   (`room._stopTaps`, category `boggle`), so `npm run stop-words` shows the words tables accept.
 - A phone may keep 12 unlisted words a round (a flood of junk traces would be a long vote); a «؟» chip
   is taken back with a tap (`drop`).
-- **Room minimum 2** (no computer players: a room game a computer fills starts at 1).
+- **Room minimum 2** (no computer players: a room game a computer fills starts at 1). **Fewer than two
+  left ends the game** (D2, `boggleEnd`): from play the round closes and is scored, a vote is settled
+  with what was said (a word nobody can be asked about is a no), and the board goes up. A leaver in the
+  vote takes their list off the table and the words they shared count as found by one fewer (they
+  score for the one left); in the result the points are already banked.
+- A word that didn't reach the server leaves the word box; the box previews أل words (ألوان) with the
+  server's lookup (+3, not +1); the last five seconds tick on the phones when no TV is online.
 - **Alone**: every word found scores by length (there is nobody to share with); the best per size
   (`soloBest('boggle', '4' | '5')`); «خلصت» ends early. The daily is 4×4, 2 minutes, timed like the
   game alone (the clock stops while the board is away), and counts toward the best too.
@@ -102,4 +110,4 @@ TV_GAMES.boggle), `boggle.text.js` (its words and rules).
 
 The dictionary used to be every other game's lists put together (the word wheel's banks, Stop's and the monkey's countries and cities, Codenames and drawing on the server): it took obscure capitals (إنجامينا، كاتماندو), people (شكسبير، كاكا), fragments (أجا، هون، ودن) and missed everyday words; the phone and the server even had different lists. Now the game has its own list, `games/boggle/BoggleWords.js` (`BOGGLE_WORDS`), read by `boggleBankWords` on both sides (CHUNKS.boggle and SHARED_LISTS in tools/lazy-split.mjs, FILES in rooms-worker/build.mjs); the solo game no longer waits for the word wheel's chunk.
 
-The owner's rules for it: nouns, adjectives and verbs in their past form (كتب، لعب، نام), standard Arabic - no Egyptian-only words (كويس، شوية، لسه) - with common plurals and feminines; names only for the countries families know and Egyptian cities; no people, characters, brands or other cities (English: no cities at all); nothing a family would mind (alcohol, drugs, killing out). Made by reviewing the old 4,251 Arabic / 4,265 English words one by one and adding everyday words (about 1,100 verbs, 870 adjectives, 1,840 nouns; 3,100 English): 6,405 Arabic, 6,812 English. The countries are the ones العرّاف's places list chose as known to families. `npm run check` still builds 560 grids, each with 15 listed words and a 5-letter one.
+The owner's rules for it: nouns, adjectives and verbs in their past form (كتب، لعب، نام), standard Arabic - no Egyptian-only words (كويس، شوية، لسه) - with common plurals and feminines; names only for the countries families know and Egyptian cities; no people, characters, brands or other cities (English: no cities at all); nothing a family would mind (alcohol, drugs, killing out). Made by reviewing the old 4,251 Arabic / 4,265 English words one by one and adding everyday words (about 1,100 verbs, 870 adjectives, 1,840 nouns; 3,100 English): 6,405 Arabic, 6,812 English (6,385 and 6,785 since 11 Dec 2026: the 26 cities and Wales out of English, 15 non-Egyptian cities, خنق، طعن، نحر, تصق and كحك out of Arabic, by these rules). The countries are the ones العرّاف's places list chose as known to families. `npm run check` still builds 560 grids, each with 15 listed words and a 5-letter one.

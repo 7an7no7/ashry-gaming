@@ -166,7 +166,7 @@ const darkAction = (room, playerId, action, payload) => {
         darkEv(room, { type: 'bump', k: r.bump, d: darkFaceOf(h.pushed || old) });
         if (r.bump === 'pillar') darkDizzy(room, 'pillar', now);
       }
-      darkArrive(room, m, r.cells, now);
+      darkArrive(room, m, r.cells, now, r.ats, dt);
     }
     if (s.phase === 'play') {
       // Dizzy: the stick's left and right walk the other way.
@@ -210,14 +210,23 @@ const darkAction = (room, playerId, action, payload) => {
 
 const darkFaceOf = (v) => (Math.abs(v[0]) > Math.abs(v[1]) ? (v[0] > 0 ? 'R' : 'L') : (v[1] > 0 ? 'D' : 'U'));
 
-/** The mover walked through `cells` (the last is where they are now): a trap, the goal, or a near miss. */
-const darkArrive = (room, m, cells, now) => {
+/** The mover walked through `cells` (the last is where they are now): a trap, the goal, or a near miss.
+ *  `ats` / `dt` (the joystick): when in the walked `dt` seconds each cell was entered, so a moving trap is
+ *  judged on every tick the mover was in that cell, not where it is when the message arrives (up to 0.35 s
+ *  later): a near pass isn't caught, nor a real hit missed. Without them (a step) the cell is judged now. */
+const darkArrive = (room, m, cells, now, ats, dt) => {
   const s = room.shared;
   const h = room._dark;
   const ms = now - s.t0;
   const goal = m.goal[1] * m.w + m.goal[0];
-  for (const c of cells) {
-    const hurt = darkHurtAt(m, c, ms);
+  const msAt = (j) => ms - (dt - ats[j]) * 1000;
+  for (let j = 0; j < cells.length; j++) {
+    const c = cells[j];
+    let hurt = '';
+    if (ats && ats.length === cells.length && dt > 0) {
+      const to = j + 1 < cells.length ? msAt(j + 1) : ms;
+      for (let k = Math.floor(Math.max(0, msAt(j)) / DARK_TICK); !hurt && k <= Math.floor(Math.max(0, to) / DARK_TICK); k++) hurt = darkHurtAt(m, c, k * DARK_TICK);
+    } else hurt = darkHurtAt(m, c, ms);
     if (hurt) { darkCaught(room, hurt, c, now); return; }
     if (c === goal && (s.mode === 'steps' || c === cells[cells.length - 1])) { darkWon(room, now); return; }
   }
@@ -295,6 +304,8 @@ const darkStartLevel = (room, first) => {
   const s = room.shared;
   const h = room._dark;
   s.level = (s.level || 0) + 1;
+  // A screen that joined mid-game sees the map from this level on (the owner's D4, 11 Dec 2026; room.js's late gate).
+  if (typeof roomScreensCatchUp === 'function') roomScreensCatchUp(room);
   darkNextMover(room);
   darkNewMap(room);
   darkEv(room, { type: 'level', lv: s.level, first: !!first });

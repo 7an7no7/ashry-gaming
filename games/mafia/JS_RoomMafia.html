@@ -21,7 +21,7 @@ function mafiaActedCount(s) { return s.actedN != null ? s.actedN : (s.acted || [
 
 const MAFIA_OPTS_KEY = 'ashryMafiaOpts';
 const MAFIA_ICONS = { mafia: '🕴️', citizen: '🧑', doctor: '🩺', detective: '🔍', lawyer: '💼' };
-const mafiaLocal = { clock: null, clockKey: null };
+const mafiaLocal = { clock: null, clockKey: null, zeroTimer: null, endedFor: null, checkFor: null };
 
 function mafiaOpts() {
   // narrate is off until the owner has heard it on a real phone.
@@ -68,25 +68,39 @@ function mafiaClockText(endsAt) {
 }
 
 function mafiaTickClock(s) {
+  const showUp = () => {
+    const t = TRANSLATIONS[appState.lang] || {};
+    ['mafia-clock', 'tv-mafia-clock'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = t.mafia_time_up || '0:00'; });
+  };
+  // A deadline already announced stays announced: a state in the server's grace
+  // used to repaint «الوقت خلص» as 0:00 and start a fresh 1 s clock.
   const paint = () => {
+    if (s.endsAt && mafiaLocal.endedFor === s.endsAt) { showUp(); return; }
     const text = s.endsAt ? mafiaClockText(s.endsAt) : '';
     ['mafia-clock', 'tv-mafia-clock'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = text; });
   };
   paint();
   if (!s.endsAt) { mafiaStopClock(); return; }
+  if (mafiaLocal.endedFor === s.endsAt) return;
   if (mafiaLocal.clockKey === s.endsAt && mafiaLocal.clock && mafiaLocal.clock.isRunning()) return;
   mafiaStopClock();
   mafiaLocal.clockKey = s.endsAt;
-  // At the phone's own 0 it says so at once; the server's night or vote follows a moment later (8 Oct 2026).
+  // At the server's endsAt it says so at once (the owner, D1: not on the clock's next
+  // whole-second step); the server's night or vote follows a moment later (8 Oct 2026).
+  const endsAt = s.endsAt;
   const over = () => {
-    const t = TRANSLATIONS[appState.lang] || {};
-    ['mafia-clock', 'tv-mafia-clock'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = t.mafia_time_up || '0:00'; });
+    if (mafiaLocal.clockKey !== endsAt) return;
+    mafiaLocal.endedFor = endsAt;
+    showUp();
   };
-  mafiaLocal.clock = createClock({ seconds: Math.max(1, Math.ceil((s.endsAt - roomServerNow()) / 1000)), onTick: paint, onEnd: over });
+  mafiaLocal.zeroTimer = setTimeout(over, Math.max(0, endsAt - roomServerNow()));
+  mafiaLocal.clock = createClock({ seconds: Math.max(1, Math.ceil((endsAt - roomServerNow()) / 1000)), onTick: paint, onEnd: over });
 }
 
 function mafiaStopClock() {
   if (mafiaLocal.clock) mafiaLocal.clock.stop();
+  clearTimeout(mafiaLocal.zeroTimer);
+  mafiaLocal.zeroTimer = null;
   mafiaLocal.clock = null;
   mafiaLocal.clockKey = null;
 }
@@ -286,7 +300,11 @@ function mafiaNightTap(id, btn) {
   const you = st.you || {};
   const mafiaIds = (you.mafia || []).map(m => m.id);
   if (you.role === 'mafia' && (id === Room.me || mafiaIds.indexOf(id) !== -1)) return;
-  if (you.role === 'detective' && (id === Room.me || you.pick)) return;
+  // A Detective's quick second tap, before the first one's answer: the server would
+  // refuse it, and its toast would tell the table who the Detective is.
+  const checkKey = roomDealKey(st) + '|' + s.night;
+  if (you.role === 'detective' && (id === Room.me || you.pick || mafiaLocal.checkFor === checkKey)) return;
+  if (you.role === 'detective') mafiaLocal.checkFor = checkKey;
   if (you.role === 'doctor' && id === you.lastSave) return;
   if (you.pick === id) return;
   // The name lights at once, before the server answers (the owner, 8 Oct 2026:
@@ -299,6 +317,7 @@ function mafiaNightTap(id, btn) {
   }
   // A failure says only that it failed: the server's reason can name the role.
   Room.act('nightPick', { target: id }).catch(() => {
+    if (you.role === 'detective' && mafiaLocal.checkFor === checkKey) mafiaLocal.checkFor = null;
     if (list && btn.isConnected) {
       btn.classList.remove('is-on');
       was.forEach(b => b.classList.add('is-on'));
@@ -439,7 +458,7 @@ ROOM_GAMES.mafia = {
             <span class="field__label">${escapeHTML(t.mafia_reveal || '')}</span>
             <span class="switch"><input type="checkbox" id="mafia-reveal" role="switch" ${o.revealRoles ? 'checked' : ''} onchange="setMafiaOpt('revealRoles', this.checked)"><span class="switch__track" aria-hidden="true"></span></span>
           </label>
-          <p class="field__hint">${escapeHTML(t.mafia_reveal_hint || '')}</p>
+          <p class="field__hint hint--both">${escapeHTML(t.mafia_reveal_hint || '')}</p>
         </div>
         <div class="field">
           <label class="switch-row" for="mafia-narrate">
@@ -708,8 +727,8 @@ const MAFIA_CSS = `
 .mafia-tale__face { position: relative; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 1px; text-align: center; }
 .mafia-tale__dot { position: relative; width: var(--dot); height: var(--dot); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 900; font-size: calc(var(--dot) * .44); line-height: 1; border: max(2px, calc(var(--dot) * .04)) solid #fff; box-shadow: 0 6px 16px rgba(0,0,0,.4); transition: filter .5s, opacity .5s; }
 .mafia-tale__role { position: absolute; top: calc(var(--dot) * .64); inset-inline-end: calc(50% - var(--dot) * .72); width: calc(var(--dot) * .42); height: calc(var(--dot) * .42); border-radius: 50%; display: grid; place-items: center; background: #1a1530; border: 2px solid #fff; font-size: calc(var(--dot) * .22); }
-.mafia-tale__name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; font-size: clamp(.62rem, calc(var(--dot) * .3), 1.6rem); margin-top: 3px; }
-.mafia-tale__face small { font-size: clamp(.55rem, calc(var(--dot) * .22), 1.1rem); opacity: .75; font-weight: 700; }
+.mafia-tale__name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; font-size: clamp(var(--fs-xs), calc(var(--dot) * .3), 1.6rem); margin-top: 3px; }
+.mafia-tale__face small { max-width: 100%; font-size: clamp(var(--fs-xs), calc(var(--dot) * .22), 1.1rem); opacity: .85; font-weight: 700; }
 .mafia-tale__face.is-out .mafia-tale__dot { filter: grayscale(1); opacity: .5; }
 .mafia-tale__face.is-out .mafia-tale__name { opacity: .6; }
 .mafia-tale__ring { position: absolute; inset: calc(var(--dot) * -.16); border-radius: 50%; border: max(3px, calc(var(--dot) * .07)) solid #4ade80; font-style: normal; opacity: 0; pointer-events: none; }
@@ -719,7 +738,8 @@ const MAFIA_CSS = `
 .mafia-tale__bar.is-on { display: grid; }
 .mafia-tale__bar b { font-weight: 900; }
 .mafia-tale__tags { display: grid; justify-items: center; gap: 2px; min-height: 1.5em; margin-top: 2px; }
-.mafia-tale__tag { padding: 1px 8px; border-radius: 999px; font-weight: 900; font-size: clamp(.55rem, calc(var(--dot) * .22), 1.1rem); white-space: nowrap; color: #fff; }
+/* The app's 12px floor on a phone (a row of 12 is ~28px a face): a tag wraps inside its face rather than shrink or run over a neighbour. */
+.mafia-tale__tag { max-width: 100%; padding: 1px clamp(3px, calc(var(--dot) * .12), 8px); border-radius: 999px; font-weight: 900; font-size: clamp(var(--fs-xs), calc(var(--dot) * .22), 1.1rem); line-height: 1.15; white-space: normal; color: #fff; }
 .mafia-tale__tag.is-ok { background: #15803d; }
 .mafia-tale__tag.is-bad { background: #dc2626; }
 .mafia-tale__fly { position: absolute; left: 0; top: 0; font-size: calc(var(--dot) * .42); line-height: 1; pointer-events: none; }

@@ -12,7 +12,8 @@
      TV shows the tray big, everyone's count and the clock. «خلصت» says this
      phone is done; the host can end the round.
    - judge: every list on the table; the words nobody else found that aren't in
-     the lists are put to the others («تتحسب؟» أيوه / لأ), the host closes it.
+     the lists are put to the others («تتحسب؟» أيوه / لأ; never the writer, never
+     the TV), the host closes it. Fewer than two left ends the game.
    - result: each player's card, its chips turning over one by one (the ones
      nobody else found in gold, the shared ones crossed out ×n), the round's
      points counting up, a ⭐ on each one's best word; then the next round, and
@@ -45,8 +46,9 @@ function bglRoomClockPaint() {
     if (stat) stat.classList.toggle('is-low', low);
   });
   const sec = Math.ceil(left);
-  // The last five seconds tick on the TV, or on every phone when the room has none.
-  if (s.phase === 'play' && sec > 0 && sec <= 5 && sec !== bglRoom.tick && (st.youAreScreen || !(st.screens || []).length)) {
+  // The last five seconds tick on the TV, or on every phone when the room has none online (a TV
+  // that went away stays in screens: the phones used to defer to it and nothing ticked).
+  if (s.phase === 'play' && sec > 0 && sec <= 5 && sec !== bglRoom.tick && (st.youAreScreen || !roomHasScreen())) {
     bglRoom.tick = sec;
     playSound('tick');
   }
@@ -71,11 +73,18 @@ function bglRoomSend(path) {
   if (s.phase !== 'play') return;
   const box = document.querySelector('#view-room-boggle [data-bgl-word]');
   bglRoom.from = box ? box.getBoundingClientRect() : null;
-  bglRoom.pending = path.map(i => s.grid[i]).join('');
+  const word = path.map(i => s.grid[i]).join('');
+  bglRoom.pending = word;
   bglRoom.path = [];
   bglRoom.tapped = false;
   bglRoomWordBox([], false);
-  roomAct('word', { round: s.round, path: path });
+  // A word that didn't reach the server leaves the box (it used to stay there as if being judged).
+  roomAct('word', { round: s.round, path: path }).then(ok => {
+    if (ok || bglRoom.pending !== word) return;
+    bglRoom.pending = '';
+    bglRoom.from = null;
+    if (!bglRoom.path.length) bglRoomWordBox([], false);
+  });
 }
 
 function bglRoomWordBox(path, tapped) {
@@ -84,7 +93,8 @@ function bglRoomWordBox(path, tapped) {
   const box = document.querySelector('#view-room-boggle [data-bgl-word]');
   if (!box) return;
   const raw = path.length ? path.map(i => (s.grid || [])[i]).join('') : bglRoom.pending;
-  const f = raw && raw.length >= 2 ? boggleResolve(raw, s.lang, () => false) : '';
+  // The same lookup the server makes: a listed word that starts with أل (ألوان) keeps it (+3, not +1).
+  const f = raw && raw.length >= 2 ? boggleResolve(raw, s.lang, (x) => boggleListed(x, s.lang)) : '';
   box.outerHTML = bglWordHtml(raw, f.length >= BOGGLE_MIN_LEN ? boggleWordPts(f) : 0, tapped && path.length >= 1);
   const now = document.querySelector('#view-room-boggle [data-bgl-word]');
   if (!now) return;
@@ -190,8 +200,8 @@ function bglVoteHtml(state, tv) {
   const t = bglT();
   const j = s.judge || { items: [] };
   return j.items.map(it => {
-    const voters = (state.players || []).map(p => p.id).filter(id => id !== it.by && (s.roster || []).indexOf(id) !== -1);
-    const asked = voters.length ? voters : [state.hostId];
+    // As the server asks (boggleVoters): everyone in the round and here but the writer; never a screen.
+    const asked = (state.players || []).map(p => p.id).filter(id => id !== it.by && (s.roster || []).indexOf(id) !== -1);
     const can = !tv && asked.indexOf(Room.me) !== -1;
     const mine = it.yes.indexOf(Room.me) !== -1 ? 'yes' : it.no.indexOf(Room.me) !== -1 ? 'no' : '';
     const by = it.by === Room.me ? t.boggle_vote_you : (t.boggle_vote_wrote || '{name}').replace('{name}', bglNameOf(state, it.by));
@@ -200,8 +210,8 @@ function bglVoteHtml(state, tv) {
         <div class="bgl-card__row">${bglFaceHtml(state, it.by, 'bgl-face--sm')}<span class="bgl-muted" style="flex:1;min-width:0">${escapeHTML(by)} · ${escapeHTML(t.boggle_vote_q)}</span></div>
         <div class="bgl-vote__word" dir="auto">${escapeHTML(it.w)}</div>
         <div class="bgl-vote__btns">
-          ${can ? `<button type="button" class="btn btn--primary${mine === 'yes' ? ' is-mine' : ''}" onclick="roomActPress(this, 'judge', ${pay(true)})">✓ ${escapeHTML(t.boggle_yes)} <span class="metric">· ${it.yes.length}</span></button>
-          <button type="button" class="btn btn--neutral${mine === 'no' ? ' is-mine' : ''}" onclick="roomActPress(this, 'judge', ${pay(false)})">✕ ${escapeHTML(t.boggle_no)} <span class="metric">· ${it.no.length}</span></button>`
+          ${can ? `<button type="button" class="btn btn--primary${mine === 'yes' ? ' is-mine' : ''}" onclick="${mine === 'yes' ? '' : `roomActPress(this, 'judge', ${pay(true)})`}">✓ ${escapeHTML(t.boggle_yes)} <span class="metric">· ${it.yes.length}</span></button>
+          <button type="button" class="btn btn--neutral${mine === 'no' ? ' is-mine' : ''}" onclick="${mine === 'no' ? '' : `roomActPress(this, 'judge', ${pay(false)})`}">✕ ${escapeHTML(t.boggle_no)} <span class="metric">· ${it.no.length}</span></button>`
           : `<span class="btn btn--neutral" aria-disabled="true">✓ ${escapeHTML(t.boggle_yes)} <span class="metric">· ${it.yes.length}</span></span><span class="btn btn--neutral" aria-disabled="true">✕ ${escapeHTML(t.boggle_no)} <span class="metric">· ${it.no.length}</span></span>`}
         </div>
       </div>`;
@@ -275,6 +285,7 @@ ROOM_GAMES.boggle = {
       if (stats[1]) stats[1].setAttribute('data-bgl-count', '');
       const grid = el.querySelector('[data-bgl-grid]');
       if (playing) {
+        boggleDictionary(s.lang);   // built once, before the first trace's preview looks a word up
         bglTrace(grid, {
           n: s.size,
           get path() { return bglRoom.path; }, set path(v) { bglRoom.path = v; },

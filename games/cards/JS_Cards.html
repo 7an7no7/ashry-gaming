@@ -91,7 +91,7 @@ function cardGlyphs(html) { return String(html).replace(/\u{1F0A0}/gu, CARD_GLYP
 function pcCardHtml(c, opts) {
   const o = opts || {};
   const size = o.size || 'md';
-  if (!c) return `<span class="pc-card pc-card--${size} pc-card--back" aria-hidden="true"><b class="pc-card__a">A<i>.</i></b></span>`;
+  if (!c) return `<span class="pc-card pc-card--${size} pc-card--back" aria-hidden="true"><svg class="pc-card__a pc-card__mark" aria-hidden="true"><use href="#ashry-icon"/></svg></span>`;
   if (c === PC_OLD_MAID) {
     const t = TRANSLATIONS[appState.lang] || {};
     return `<span class="pc-card pc-card--${size} pc-card--om" role="img" aria-label="${escapeHTML(pcCardName(c))}">` +

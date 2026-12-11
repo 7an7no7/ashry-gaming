@@ -142,8 +142,10 @@ function ludoRoomMove(i) {
   ludoRoomLocal.sent = stamp;
   const btn = document.querySelector(`#view-room-ludo [data-ludo-pc="${CSS.escape(Room.me)}|${i}"]`);
   if (btn) btn.classList.add('is-sent');
-  Promise.resolve(roomAct('move', { piece: i, seq: s.turnSeq })).then(() => {
+  Promise.resolve(roomAct('move', { piece: i, seq: s.turnSeq })).then(ok => {
     if (ludoRoomLocal.sent === stamp) ludoRoomLocal.sent = '';
+    // Refused or lost: the piece comes back down (it looked moved until the next redraw).
+    if (!ok && btn && btn.isConnected) btn.classList.remove('is-sent');
   });
 }
 

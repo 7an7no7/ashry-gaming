@@ -367,7 +367,9 @@ const hearPlayerLeft = (room, playerId) => {
   if (s.phase === 'draw' || s.phase === 'collect') {
     s.handed = (s.handed || []).filter(id => id !== playerId);
     if (!s.drawers.some(id => hearHere(room, id))) { hearStartRound(room); return; }
-    if (playerId === s.describerId || hearAllHanded(room)) hearGrade(room);
+    // The describer gone mid-drawing: the phones still get their moment to hand in their last lines (HH1).
+    if (playerId === s.describerId && s.phase === 'draw') { hearCollect(room); return; }
+    if (hearAllHanded(room)) hearGrade(room);
     return;
   }
   if (s.phase === 'vote') {

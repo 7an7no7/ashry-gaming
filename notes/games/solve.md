@@ -144,7 +144,11 @@ emoji room (`room-emoji`), whose third way is the quiz.
   is never redrawn under it**: the frame's signature (`svSig`) is this
   phone's own state, and the table's progress, the host's buttons, the
   board between rounds and the clock are refreshed in place
-  (`svPaintLive`). The emoji room's router (`svRouter: true` on
+  (`svPaintLive`). **Time's up** shows at the round's `endsAt` by the
+  server's time (`svRoom.zeroTimer`, not the clock's next whole second), the
+  board stays grey after a redraw or a guess's answer past it (`svTimeIsUp`),
+  and the computer's keyboard stops typing then too; the server waits
+  `SV_GRACE_MS` (1.2 s since Dec 2026, was 0.5) for a guess in flight. The emoji room's router (`svRouter: true` on
   `ROOM_GAMES.emoji` / `TV_GAMES.emoji`) reads the quiz's renderer when it
   needs it (`svQuiz()`: `window.EMOJI_QUIZ_ROOM` / `EMOJI_QUIZ_TV`, which
   JS_RoomQuiz publishes) and hands a room on the engine to `svRender`; its

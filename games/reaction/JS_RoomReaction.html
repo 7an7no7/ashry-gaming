@@ -505,7 +505,15 @@ function rxrTap(ev) {
   } else {
     rxr.mine = { key, ms: null, foul: s.fake || s.fakeSeen ? 'fake' : 'early' };
   }
-  roomAct('tap', { round: s.round, at });
+  // `red`: this phone still showed red, so it's a false start even when it lands after
+  // the green (its stamp, minus the network, can pass for a 100 ms tap).
+  roomAct('tap', { round: s.round, at, red: s.phase === 'wait' }).then(ok => {
+    // Not taken (a lost socket, the timeout): the pad comes back, rather than show a time the server never got.
+    if (ok || rxr.sent !== key) return;
+    rxr.sent = '';
+    rxr.mine = null;
+    if (Room.state && Room.state.game === 'reaction') ROOM_GAMES.reaction.render(Room.state);
+  });
   ROOM_GAMES.reaction.render(state);
 }
 

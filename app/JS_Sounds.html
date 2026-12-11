@@ -32,7 +32,11 @@ const FX_LIST = [
 let fxRenderTo = null;
 function fxCtx() {
   if (fxRenderTo) return fxRenderTo;
-  if (audioCtx.state !== 'running' && audioCtx.state !== 'closed') audioCtx.resume();
+  // The next tap's wakeAudio may close this context and make a new one while the
+  // resume is pending: it then rejects («AudioContext is closed»), unhandled.
+  if (audioCtx.state !== 'running' && audioCtx.state !== 'closed') {
+    try { const p = audioCtx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
   return audioCtx;
 }
 

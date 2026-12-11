@@ -2383,11 +2383,29 @@ const CH_POINTS = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const chLead = (lost, side) => (lost[1 - side] || []).reduce((a, l) => a + (CH_POINTS[l] || 0), 0) - (lost[side] || []).reduce((a, l) => a + (CH_POINTS[l] || 0), 0);
 
 /** The moves so far, in pairs, figurines, the newest marked. marks: an optional verdict per move. */
+/**
+ * Move k's number as a person writes it, from the game's start FEN: a game that starts with Black
+ * to move (Philidor, «جرّب الأحسن» on a Black move, a set-up position) begins at "1…", and a start
+ * FEN's full-move number counts. { n, black }.
+ */
+function chMoveNo(start, k) {
+  const p = String(start && start !== 'practice' ? start : '').split(' ');
+  const black0 = p[1] === 'b' ? 1 : 0;
+  const full0 = Math.max(1, Number(p[5]) || 1);
+  const ply = k + black0;
+  return { n: full0 + Math.floor(ply / 2), black: ply % 2 === 1 };
+}
+/** "12." or "12…", for move k of a game from `start`. */
+const chMoveNoText = (start, k) => { const m = chMoveNo(start, k); return m.n + (m.black ? '…' : '.'); };
+
 function chMovesHtml(sans, opts) {
   const o = opts || {};
   if (!sans || !sans.length) return `<p class="ch-moves__empty">${escapeHTML(chT('ch_no_moves'))}</p>`;
   let rows = '';
-  for (let i = 0; i < sans.length; i += 2) {
+  // Black moves first: the first row is "N…", an empty White cell and Black's move.
+  const first = chMoveNo(o.start, 0);
+  if (first.black) rows += `<span class="ch-mvn">${first.n}…</span><span></span>`;
+  for (let i = first.black ? -1 : 0; i < sans.length; i += 2) {
     const cell = (k) => {
       if (k >= sans.length) return '<span></span>';
       const cls = (o.marks && o.marks[k]) ? ' ch-mv--' + o.marks[k] : '';
@@ -2395,7 +2413,8 @@ function chMovesHtml(sans, opts) {
       const on = o.onClick ? ` onclick="${o.onClick}(${k})" role="button" tabindex="0"` : '';
       return `<span class="ch-mv${cls}${cur}"${on}>${escapeHTML(chFigurine(sans[k]))}${o.marks && o.marks[k] ? chClassDot(o.marks[k]) : ''}</span>`;
     };
-    rows += `<span class="ch-mvn">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}`;
+    if (i < 0) { rows += cell(0); continue; }
+    rows += `<span class="ch-mvn">${chMoveNo(o.start, i).n}.</span>${cell(i)}${cell(i + 1)}`;
   }
   let opLine = '';
   if (o.opening !== false && typeof chOpeningMatch === 'function') {
@@ -3137,6 +3156,9 @@ function chPlayLocal(from, to, promo) {
   haptic('light');
   // The coach watches your moves against the computer: a blunder is caught before it counts.
   if (s.vs === 'phone' && s.coach && s.phase === 'play' && (s.coachOpts.warn !== false || s.coachOpts.comment !== false)) {
+    // The computer's clock waits while the coach judges your move (a search of its own): chCoachAccept ->
+    // chAfterMove -> chTickStart starts it again from now; a take back restores beforeClk.
+    chPauseClock();
     chPaint();
     // Not if the board was left meanwhile (a warning would open over another screen), or the move taken back.
     const n = s.hist.length, tk = chTakeBackKey(s);
@@ -3889,7 +3911,7 @@ function chLocalBarHtml(s, hint) {
   if (s.phase === 'done') {
     return `<div class="btn-row">
         <button type="button" class="btn btn--primary btn--lg" onclick="chNextGame()">${escapeHTML(chT('duel_next_game'))}</button>
-        ${(s.hist || []).length ? `<button type="button" class="btn btn--secondary" onclick="chOpenLastReview()">📊 ${escapeHTML(chT('ch_review'))}</button>` : ''}
+        ${(s.hist || []).length && !s.practice ? `<button type="button" class="btn btn--secondary" onclick="chOpenLastReview()">📊 ${escapeHTML(chT('ch_review'))}</button>` : ''}
       </div>${!s.practice && typeof chShareRowHtml === 'function' ? chShareRowHtml('local|' + s.gameId) : ''}`;
   }
   if (chHqPicking(s)) {

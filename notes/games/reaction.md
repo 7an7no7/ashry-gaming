@@ -48,3 +48,4 @@ Each in one place in the code:
 
 - 2 Oct 2026: the notes file opened with the answers above.
 - 2 Oct 2026: «خدعة» on one phone and in rooms, and «أسرع إيد» as a room game inside the card, built (above); the one-phone halves moved to tokens.
+- 12 Dec 2026 (the audit of 11 Dec): «أسرع إيد»: a tap made while the phone still showed red says so (`red: true`) and is a false start even when it lands after the green (it used to be raised to 100 ms, the best time of the round, while the phone drew «✖ بدري!»). A tap the server never got (a lost socket, the timeout) gives the pad back instead of showing a time. One phone: a finger that went down on red, its event handled only after the green, is a false start, not a win in 0 ms (`r.greenSetAt`).

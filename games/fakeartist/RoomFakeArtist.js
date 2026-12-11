@@ -11,6 +11,13 @@ const roomLangOf = (room, payload) => {
   if (asked === 'en' || asked === 'ar') return asked;
   return (room.shared && room.shared.lang === 'en') ? 'en' : 'ar';
 };
+/**
+ * The language of a deal: a stand-in's «التالي» (the host away) keeps the
+ * table's language rather than switching it to the stand-in's own (settings
+ * stay the host's); the host's own tap and every start say it as before.
+ */
+const roomDealLangOf = (room, playerId, action, payload) =>
+  roomLangOf(room, action === 'nextRound' && playerId !== room.hostId && room.shared && room.shared.lang ? {} : payload);
 
 // Kept here rather than borrowed from DRAW_COLOURS: that list lives in
 // JS_RoomDraw.html, which is client code the server never sees. (The preview
@@ -30,7 +37,7 @@ const fakeArtistAction = (room, playerId, action, payload) => {
     if (action === 'nextRound' && room.shared.phase !== 'results') return;
     if (room.players.length < 3) throw new Error('الحد الأدنى 3 لاعبين');
 
-    const lang = roomLangOf(room, payload);
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const scores = action === 'nextRound' ? (room.shared.scores || {}) : {};
     const order = shuffled(room.players.map(p => p.id));
     // The order is fully random, so the fake may open and has to bluff (the owner,

@@ -195,10 +195,13 @@ const buzzerQuizMove = (room, playerId, action, payload) => {
     const id = s.last.id;
     if (u.pts) addScore(room, id, -u.pts);
     if (s.last.ok && !u.quiz) {
+      // The line as it was, less anyone who has left since (a leaver at its head
+      // would name a gone player on the verdict buttons).
+      const here = (pid) => room.players.some(p => p.id === pid);
       s.round = u.round;
-      s.buzzes = u.buzzes;
-      s.out = u.out;
-      s.roster = u.roster;
+      s.buzzes = u.buzzes.filter(b => here(b.id));
+      s.out = u.out.filter(here);
+      s.roster = u.roster.filter(here);
     } else if (!s.last.ok && s.round === u.round) {
       s.out = (s.out || []).filter(x => x !== id);
       if (s.phase === 'armed' && room.players.some(p => p.id === id) && !s.buzzes.some(b => b.id === id)) s.buzzes.unshift(u.buzz);
@@ -213,8 +216,14 @@ const buzzerQuizMove = (room, playerId, action, payload) => {
     if (staleTap(payload, 'round', s.round)) return;
     s.buzzes = []; s.last = null; s.round += 1; freshRoster(); return;
   }
-  if (action === 'lock')  { s.phase = 'locked'; s.buzzes = []; return; }
-  if (action === 'arm')   { s.phase = 'armed'; s.last = null; return; }
+  if (action === 'lock' || action === 'arm') {
+    // «🔒 قفل» and «🔔 افتح» are one button in one place: a tap carries the phase it was
+    // drawn for, so one from before the other half's tap landed does nothing (the phone
+    // also ignores a second toggle within a moment, bzToggleTap).
+    if (staleTap(payload, 'phase', s.phase)) return;
+    if (action === 'lock') { s.phase = 'locked'; s.buzzes = []; } else { s.phase = 'armed'; s.last = null; }
+    return;
+  }
   if (action === 'adjust') {
     // 728 «عدّل النقط بإيدك»: the host's − / + on a standings row. `was` (optional) is the
     // score the host's phone showed: a double tap before the board came back counts once.

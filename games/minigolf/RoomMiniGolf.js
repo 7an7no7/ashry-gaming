@@ -64,6 +64,7 @@ const MG_T0_SLACK = 1500;       // a phone's hole clock may be this far from the
 const MG_INTRO_MS = 2500;       // the hole's name card, before its first clock starts
 const MG_BETWEEN_MS = 7000;     // the card between two holes
 const MG_SPLASH_MS = 900;       // the ball back on its spot after the water
+const MG_CLOCK_GRACE_MS = 0;   // the owner, 12 Dec 2026: no grace added here (only the short ones rose); the phone stops at clockAt
 
 const mgRoomOptions = (payload, prev) => {
   const p = payload || {};
@@ -336,7 +337,7 @@ const mgDeadline = (room) => {
     const b = s.balls[pid];
     if (b && !b.done && b.clockAt && (due === null || b.clockAt < due)) due = b.clockAt;
   });
-  return due;
+  return due === null ? null : due + MG_CLOCK_GRACE_MS;
 };
 
 const mgTimeout = (room, now) => {
@@ -350,7 +351,7 @@ const mgTimeout = (room, now) => {
   }
   if (s.phase !== 'play') return false;
   // Every ball whose clock has run out gets the phone's gentle putt.
-  const due = s.order.filter(pid => { const b = s.balls[pid]; return b && !b.done && b.clockAt && now >= b.clockAt; });
+  const due = s.order.filter(pid => { const b = s.balls[pid]; return b && !b.done && b.clockAt && now >= b.clockAt + MG_CLOCK_GRACE_MS; });
   if (!due.length) return false;
   const hole = s.hole;
   due.forEach(pid => {

@@ -115,6 +115,9 @@ const vaultAction = (room, playerId, action, payload) => {
   // A TV that opened the safe and has gone: a phone takes the safe over.
   if (s.tvOpens && !(room.screens || []).length) vaultPhoneTakesOver(room);
 
+  // The candles burn from startAt, but the phase turns only when the alarm runs: a move in between
+  // (a few hundred ms) used to be swallowed while the time went.
+  if (s.phase === 'ready' && s.startAt && now >= s.startAt && (action === 'cut' || action === 'sym' || action === 'dial' || action === 'light' || action === 'useKey')) s.phase = 'play';
   if (action === 'cut' || action === 'sym' || action === 'dial' || action === 'light') {
     if (staleTap(payload, 'safe', s.safeNo)) return;
     if (s.phase !== 'play') return;
@@ -129,10 +132,11 @@ const vaultAction = (room, playerId, action, payload) => {
     const want = { cut: 'wires', sym: 'symbols', dial: 'dial', light: 'lights' }[action];
     if (lock.k !== want) throw new Error('ده مش القفل ده');
     const pr = room._vault.prog[key][i];
-    // `m`: the side's mistakes as the phone saw them (optional, for an older page). A wrong move
-    // sent before an earlier mistake reached that phone (a double tap on «جرّب», a wrong symbol
-    // twice) is dropped, not counted again; a right one still counts.
-    const staleMiss = staleTap(payload, 'm', side.mistakes);
+    // `mm`: this player's own mistakes as their phone saw them (optional, for an older page). A wrong
+    // move sent before their earlier mistake reached that phone (a double tap on «جرّب», a wrong symbol
+    // twice) is dropped, not counted again; a right one still counts. Their own, not the side's (the
+    // old `m`, now ignored): a teammate's real mistake in the same moment was dropped as a double tap.
+    const staleMiss = staleTap(payload, 'mm', (side.missBy || {})[playerId] || 0);
     if (action === 'cut') {
       const w = Math.floor(Number(payload.w));
       if (!(w >= 0 && w < lock.look.wires.length) || pr.cut.indexOf(w) !== -1) return;
@@ -261,7 +265,7 @@ const vaultNewSafe = (room) => {
     if (s.way !== 'all') opener = s.tvOpens ? 'tv' : (ids.length ? ids[(s.safeNo - 1) % ids.length] : null);
     s.sides[key] = {
       ids, opener,
-      strikes: 0, mistakes: 0,
+      strikes: 0, mistakes: 0, missBy: {},
       left: L.ms, at: s.startAt, rate: 1, ms: L.ms,
       open: kinds.map(() => false),
       done: null, why: null,
@@ -273,6 +277,8 @@ const vaultNewSafe = (room) => {
   s.why = null;
   s.result = null;
   s.nextAt = null;
+  // A screen that joined mid-game is let in from this safe (the owner's D4, 11 Dec 2026; room.js's late gate).
+  if (typeof roomScreensCatchUp === 'function') roomScreensCatchUp(room);
   vaultEvent(room, { type: 'safe', n: s.safeNo });
   vaultWrite(room);
 };
@@ -393,6 +399,8 @@ const vaultMistake = (room, key, i, by, now) => {
   side.left = vaultLeft(side, now);
   side.at = now;
   side.mistakes += 1;
+  side.missBy = side.missBy || {};
+  side.missBy[by] = (side.missBy[by] || 0) + 1;
   room._vault.prog[key][i].miss += 1;
   let pen = 0;
   if (s.settings.mistakes === 'time') {

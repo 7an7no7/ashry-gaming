@@ -12,6 +12,7 @@ const trivia = {
   picked: null,      // { deal, q: question index, choice } — what this phone tapped
   clock: null,
   clockKey: null,    // the deadline the running clock belongs to
+  upTimer: null,     // the exact timer for the 0, at endsAt
   fired: false       // that deadline has already been acted on
 };
 
@@ -293,12 +294,25 @@ function startTriviaClock(s) {
   trivia.clockKey = s.endsAt;
   trivia.fired = false;
   const endsAt = s.endsAt;
+  // The 0 lands at endsAt exactly (the owner, D1): the clock steps on whole seconds
+  // from when it started, up to a second after endsAt, so a timer of its own ends it.
+  trivia.upTimer = setTimeout(() => {
+    trivia.upTimer = null;
+    if (!trivia.clock || !trivia.clock.isRunning() || trivia.clockKey !== endsAt) return;
+    trivia.clock.stop();
+    end();
+  }, Math.max(0, endsAt - roomServerNow()));
   trivia.clock = createClock({
     seconds: Math.max(0, Math.ceil((endsAt - roomServerNow()) / 1000)),
     onTick: () => paintRoomTriviaTimer(endsAt),
-    onEnd: () => {
+    onEnd: () => end()
+  });
+  function end() {
+      if (trivia.upTimer) clearTimeout(trivia.upTimer);
+      trivia.upTimer = null;
       trivia.clock = null;
       trivia.fired = true;
+      paintRoomTriviaTimer(endsAt);
       triviaShowTimeUp(endsAt);
       const close = () => {
         const st = Room.state;
@@ -312,8 +326,7 @@ function startTriviaClock(s) {
       // 2000 / 3000 -> 1000 / 1600 (the owner, 8 Oct 2026: felt slow), with TRIVIA_GRACE_MS.
       if (Room.isHost) setTimeout(close, 1000);
       else setTimeout(close, 1600);
-    }
-  });
+  }
 }
 
 // The clock's 0 on this phone: the choices grey out and «الوقت خلص!» shows at once,
@@ -335,6 +348,8 @@ function triviaShowTimeUp(endsAt) {
 function stopTriviaClock() {
   countdownClear();
   if (trivia.clock) trivia.clock.stop();
+  if (trivia.upTimer) clearTimeout(trivia.upTimer);
+  trivia.upTimer = null;
   trivia.clock = null;
   trivia.clockKey = null;
   trivia.fired = false;

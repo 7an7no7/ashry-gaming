@@ -433,7 +433,11 @@ function chRoomTagHtml(state) {
     tags.push(`<p class="ch-tag ch-tag--960">🎲 ${escapeHTML(chT('ch_pill_960') || '960')}</p>`);
   }
   if (bd.hq) tags.push(`<p class="ch-tag ch-tag--hq">👑 ${escapeHTML(chT('ch_var_hq'))}</p>`);
-  if (!s.tourMid && set.odds && set.odds !== 'none' && s.champ && (s.seats || []).indexOf(s.champ) !== -1) {
+  // The giver as the server picks it (chessOddsGiver, RoomChess.js: the last real winner); half the
+  // time with the clock off gives nothing, so no tag (an older room may still hold it).
+  const giver = (s.streak && s.streak.id) || ((s.line || []).length ? s.champ : null);
+  if (!s.tourMid && set.odds && set.odds !== 'none' && !(set.odds === 'time' && !bd.clock) &&
+      giver && (s.seats || []).indexOf(giver) !== -1) {
     let label = '';
     if (set.odds === 'time') {
       label = chT('ch_pill_odds_time') || 'فرق قوة: نص الوقت';

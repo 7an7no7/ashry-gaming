@@ -100,6 +100,7 @@ gameText({
       dk_new_mover: "الماشي دلوقتي {name}",
       dk_tv_view: "شكل الشاشة",
       dk_tv_note: "📱 اللي ماشي يدي ضهره للشاشة",
+      dk_tv_late: "📺 الشاشة دي دخلت في نص اللعبة، فالخريطة هتظهر عليها من المرحلة الجاية",
     },
     en: {
       dk_lobby_wait: "The host is picking the story and the walking…",
@@ -198,6 +199,7 @@ gameText({
       dk_new_mover: "{name} walks now",
       dk_tv_view: "Screen view",
       dk_tv_note: "📱 The walker turns their back to the screen",
+      dk_tv_late: "📺 This screen joined mid-game, so the map shows here from the next level",
     }
   },
   rules: {

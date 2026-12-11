@@ -94,7 +94,9 @@ function dbAct(btn, action, extra) {
   if (!st || st.game !== 'doubt') return;
   if (btn && 'disabled' in btn) btn.disabled = true;
   haptic('light');
-  roomAct(action, Object.assign({ seq: dbShared(st).turnSeq }, extra || {}));
+  // Refused or lost (roomAct resolves false): the button comes back, as no redraw may follow.
+  return roomAct(action, Object.assign({ seq: dbShared(st).turnSeq }, extra || {}))
+    .then(ok => { if (!ok && btn && btn.isConnected) btn.disabled = false; return ok; });
 }
 
 function dbRedraw() {
@@ -184,7 +186,8 @@ function dbCall(btn) {
   if (!st || !dbCanCall(st)) return;
   if (btn && 'disabled' in btn) btn.disabled = true;
   haptic('heavy');
-  roomAct('call', { play: dbShared(st).last.id });
+  roomAct('call', { play: dbShared(st).last.id })
+    .then(ok => { if (!ok && btn && btn.isConnected) btn.disabled = false; });
 }
 
 /** Picks belong to the hand they were made in: cards gone are dropped, a new deal starts over. */

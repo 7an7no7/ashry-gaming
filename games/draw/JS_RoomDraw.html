@@ -46,6 +46,9 @@ const draw = {
   drawing: false,
   current: null,        // stroke being drawn right now
   pending: [],          // finished strokes not yet sent
+  unsure: null,         // { before, n, sig, at }: a batch whose send went unanswered, put back at the head of `pending`
+  flushing: null,       // the send on the wire: one batch at a time
+  flushFailing: false,  // the last send failed (its toast already shown)
   redo: [],             // strokes taken back by undo, until the next new one
   onUndo: null,         // what Ctrl+Z does on this screen
   onRedo: null,
@@ -365,6 +368,21 @@ function paintStrokes(strokes) {
 /** A stroke as a string, to tell whether the painted list is still the room's. */
 function strokeMark(st) {
   try { return JSON.stringify(st); } catch (e) { return ''; }
+}
+
+/** A stroke as the server keeps it (colour, tool, its first points rounded): to know a sent batch when it comes back. */
+function drawStrokeKey(st) {
+  if (!st) return '';
+  return [String(st.c || '#111').slice(0, 8), st.t && st.t !== 'f' ? st.t : 'f',
+    (st.p || []).slice(0, 8).map(n => Math.max(0, Math.min(255, Math.round(Number(n) || 0)))).join(',')].join('|');
+}
+
+/** A send that got no answer (a dead or dropped socket, the ack's timeout, no network), not a refusal. */
+function drawSendLost(e) {
+  if (!e) return false;
+  if (e.unsure) return true;
+  // A dropped socket's text is Arabic on `raw` (roomError words it for an English phone).
+  return [roomErrText('lost'), roomErrText('net'), roomErrText('timeout'), 'انقطع الاتصال، حاول مرة أخرى'].some(m => m === e.message || m === e.raw);
 }
 
 /** Draws one stroke. `t` picks the tool; absent means freehand. */
@@ -741,8 +759,13 @@ function scheduleFlush() {
     if (!draw.pending.length) return;
     try {
       await flushDrawNow();
+      draw.flushFailing = false;
     } catch (e) {
-      showToast(e.message || 'تعذر إرسال الرسمة', 'error');
+      // Once per failing spell, and the strokes (put back by flushDrawNow) are
+      // tried again by themselves even if the drawer stops drawing.
+      if (!draw.flushFailing) showToast(e.message || 'تعذر إرسال الرسمة', 'error');
+      draw.flushFailing = true;
+      if (draw.pending.length) setTimeout(scheduleFlush, 2000);
     }
   }, DRAW_FLUSH_MS);
 }
@@ -799,12 +822,54 @@ function refreshDrawTools() {
 async function flushDrawNow() {
   clearTimeout(draw.flushTimer);
   draw.flushTimer = null;
+  // One batch on the wire at a time: several in flight on a dead socket failed
+  // together, went back in the wrong order and couldn't all be checked.
+  while (draw.flushing) { try { await draw.flushing; } catch (e) {} }
   if (draw.local || !draw.pending.length) return;
 
+  // A batch whose send went unanswered is back at the head of the queue. Only its
+  // ack may have been lost, so it waits for a state heard since (a sync is asked
+  // for): if the room's list already ends with it, it was taken, and sending it
+  // again would draw it twice.
+  const u = draw.unsure;
+  if (u) {
+    const st = Room.state;
+    if (!st || !(st.receivedAt > u.at)) {
+      if (typeof Room.refresh === 'function') Room.refresh();
+      throw new Error(roomErrText('timeout'));
+    }
+    draw.unsure = null;
+    const have = (st.shared && st.shared.strokes) || [];
+    if (have.length >= u.before + u.n && drawStrokeKey(have[u.before + u.n - 1]) === u.sig) {
+      draw.pending.splice(0, u.n);
+      draw.painted = Math.max(draw.painted, u.before + u.n);
+      if (!draw.pending.length) return;
+    }
+  }
+
+  const before = draw.painted;
   const batch = draw.pending.splice(0, draw.pending.length);
   draw.painted += batch.length;          // already on this canvas
 
-  const state = await Room.act('addStrokes', { strokes: batch });
+  let state;
+  const sent = Room.act('addStrokes', { strokes: batch });
+  draw.flushing = sent;
+  try {
+    state = await sent;
+  } catch (e) {
+    // Not answered (a socket that looked open and was dead, the ack's timeout): the
+    // strokes go back at the head of the queue rather than vanish from the room and
+    // then from this canvas. A refusal (not the drawer any more, the room gone) drops
+    // them, as before.
+    if (drawSendLost(e)) {
+      draw.pending.unshift(...batch);
+      draw.painted = before;
+      draw.unsure = { before: before, n: batch.length, sig: drawStrokeKey(batch[batch.length - 1]), at: Date.now() };
+    }
+    throw e;
+  } finally {
+    if (draw.flushing === sent) draw.flushing = null;
+  }
   const strokes = state && state.shared && state.shared.strokes;
   if (!strokes) return;
   draw.painted = strokes.length;
@@ -853,6 +918,7 @@ async function redoDrawStroke() {
 async function clearDrawCanvas() {
   clearSurface();
   draw.pending = [];
+  draw.unsure = null;
   draw.painted = 0;
   clearTimeout(draw.flushTimer);
   draw.flushTimer = null;
@@ -965,7 +1031,7 @@ onRoomClocksReset(() => {
   // Strokes waiting to be sent belong to the deal that just ended.
   clearTimeout(draw.flushTimer);
   draw.flushTimer = null;
-  if (!draw.local) draw.pending = [];
+  if (!draw.local) { draw.pending = []; draw.unsure = null; }
 });
 
 function resetDrawSurface() {
@@ -976,6 +1042,7 @@ function resetDrawSurface() {
   clearTimeout(draw.flushTimer);
   draw.flushTimer = null;
   draw.pending = [];
+  draw.unsure = null;
   draw.redo = [];
   draw.onUndo = null;
   draw.onRedo = null;

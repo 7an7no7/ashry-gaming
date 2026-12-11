@@ -331,6 +331,8 @@ const codenamesAction = (room, playerId, action, payload) => {
 
   if (action === 'restart') {
     requireHost(room, playerId);
+    // The second tap of a double tap lands in the lobby: the sides were already rotated.
+    if (room.phase === 'lobby') return;
     const teams = s.teams || {};
     const settings = codenamesSettings(room);
     // A finished game waits for «لعبة أخرى» to bank it on the night (the lobby holds no winner),

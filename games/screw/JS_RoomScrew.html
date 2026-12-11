@@ -266,8 +266,8 @@ function skrCardHtml(id, opts) {
     const known = o.known ? skrCardDesign(o.known) : null;
     const inner = known
       ? `<b class="skr-card__known skr-c--${known.group}">${known.iconFace ? skrIcon(known.icon) : escapeHTML(known.label)}</b>`
-      : full ? '<svg class="skr-card__mark" aria-hidden="true"><use href="#ashry-icon"/></svg>'
-      : size === 'xs' ? '' : '<b class="skr-card__a">A<i>.</i></b>';
+      // Every back but the tiny one carries the family mark (the retired «A.» with its amber dot is gone, 16 Oct 2026).
+      : size === 'xs' ? '' : '<svg class="skr-card__mark" aria-hidden="true"><use href="#ashry-icon"/></svg>';
     return `<span class="skr-card skr-card--${size} skr-card--back${full ? ' is-full' : ''}" aria-hidden="true">${inner}</span>`;
   }
   const label = o.value !== undefined && o.value !== null ? String(o.value).replace(/^-/, '−') : d.label;
@@ -1062,7 +1062,9 @@ function skrAct(btn, action, extra) {
   if (!st || st.game !== 'screw') return;
   if (btn && 'disabled' in btn) btn.disabled = true;
   haptic('light');
-  roomAct(action, Object.assign({ seq: (st.shared || {}).turnSeq }, extra || {}));
+  // Refused or lost (roomAct resolves false): the button comes back, as the frame's sig may not change.
+  return roomAct(action, Object.assign({ seq: (st.shared || {}).turnSeq }, extra || {}))
+    .then(ok => { if (!ok && btn && btn.isConnected) btn.disabled = false; return ok; });
 }
 
 /** Something to draw: the deck, or - unless sudden death is on - the pile under its top card. */

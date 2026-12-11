@@ -241,8 +241,7 @@ function laserReady(on, btn) {
   haptic(on ? 'medium' : 'light');
   clearTimeout(lsr.sendTimer);
   // Pressed in at once, the tools and the arena resting, until the server's state redraws them (the
-  // owner, 8 Oct 2026: «جاهز» only buzzed); a refusal puts them back. The spot goes first on the same
-  // socket, so the server has it before the ready (messages keep their order), without waiting for it.
+  // owner, 8 Oct 2026: «جاهز» only buzzed); a refusal puts them back.
   const view = document.getElementById('view-room-laser');
   const rest = view ? Array.from(view.querySelectorAll('.laser-tools button, .laser-actions button')) : [];
   const saved = rest.map(b => ({ el: b, disabled: b.disabled }));
@@ -256,8 +255,8 @@ function laserReady(on, btn) {
     if (btn) { btn.classList.remove('is-pending'); btn.style.opacity = ''; btn.style.transform = ''; }
     if (cv) { cv.style.opacity = ''; cv.classList.toggle('is-mine', mineCls); }
   };
-  if (on) Room.act('place', { round: laserRound(), x: lsr.x, y: lsr.y, a: lsr.a, a2: lsr.a2 }).catch(() => {});
-  Room.act('ready', { round: laserRound(), on: !!on }).catch(err => {
+  // The spot goes with the ready itself (RoomLaser.js): two requests over HTTP can arrive in either order.
+  Room.act('ready', Object.assign({ round: laserRound(), on: !!on }, on ? { x: lsr.x, y: lsr.y, a: lsr.a, a2: lsr.a2 } : {})).catch(err => {
     if (!err || !err.quiet) showToast((err && err.message) || '', 'error');
     restore();
   });
@@ -1714,17 +1713,27 @@ ROOM_GAMES.laser = {
       // UX 13: whoever watches (out with no ghosts, or in next game) sees who is hiding.
       below = `${gotLine}<div class="laser-watchers">${laserHidingNames(state, s, t)}</div><p class="laser-hint">${escapeHTML(inGame ? t.laser_out_watch : t.laser_watch)}</p>${practiceNote}`;
     } else if (s.phase === 'reveal') {
-      below = practiceMine + (s.practice ? '' : feed) + practiceNote + roomMoveOnHtml(state, `<div class="laser-actions"><button class="btn btn--ghost btn--sm" onclick="roomAct('next', { round: ${Number(s.round) || 0} })">${escapeHTML(t.laser_next)}</button></div>`);
+      // «التالي» in a box of its own, painted below on its own key: a host going quiet used to rebuild
+      // the whole frame, and the verdict and the feed played their entrance again.
+      below = practiceMine + (s.practice ? '' : feed) + practiceNote + '<div data-laser-host></div>';
     }
     const fresh = renderRoomFrame(el, ['laser-play', s.phase, s.round, standing, ghost, ready, shieldOn, shieldUsed, held, useOn, mineSet, hearts, team,
       (s.alive || []).join(','), JSON.stringify(s.held || {}),
       // The hiding frame never shows the host's buttons: a host going quiet must not rebuild the canvas under a drag.
-      s.phase === 'hide' ? '' : state.youAreHost + '/' + state.hostAway, appState.lang,
+      s.phase === 'hide' || s.phase === 'reveal' ? '' : state.youAreHost + '/' + state.hostAway, appState.lang,
       // The practice's skip button is the host's alone (it changes only on a handover).
       s.practice ? 'pr/' + state.youAreHost : ''].join('|'), () => `
       <div class="laser laser--play">${bar}${holders ? `<div class="laser-watchers">${holders}</div>` : ''}${stage}${below}</div>
       ${renderRoomPlayerStrip(state)}`);
     refreshRoomPlayerStrip(el, state);
+    const hostBox = s.phase === 'reveal' && el.querySelector('[data-laser-host]');
+    if (hostBox) {
+      const k = (Number(s.round) || 0) + '/' + state.youAreHost;
+      if (fresh || hostBox.dataset.k !== k) {
+        hostBox.dataset.k = k;
+        hostBox.innerHTML = roomMoveOnHtml(state, `<div class="laser-actions"><button class="btn btn--ghost btn--sm" onclick="roomAct('next', { round: ${Number(s.round) || 0} })">${escapeHTML(t.laser_next)}</button></div>`);
+      }
+    }
     if (fresh || !lsr.raf && !lsr.ticker) laserRun(state, el, false);
     else if (s.phase === 'hide' && lsr.paint) lsr.paint();
   }

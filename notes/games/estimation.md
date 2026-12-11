@@ -179,3 +179,5 @@ signature it was drawn with, `|hideTrickNo` included, so it really holds.
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
 - 6 Oct 2026 (the audit): a player who leaves mid-game is the one counted as having played on the night, not the computer player in their seat (`s.standIns`, read by `nightPlayedIds`).
+
+- 12 Dec 2026 (the audit of 11 Dec, ES1-ES3): with motion off (or too many events to fly) a finished trick stays on the table 1.3 s (`esLocal.hideTrickAt`), on the phones and the TV, instead of leaving 40 ms after it was drawn; on the result (no table drawn) the trick is marked gathered before the frame's signature is taken (`esMarkGathered`, phone and TV), not after with a redraw, which cut the result's count-up (and replayed it on the TV); a tap through `esAct` that fails (a timeout, a lost socket, a refusal) gives its button back.

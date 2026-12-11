@@ -353,7 +353,8 @@ async function raceMove(kind, payload) {
   try {
     await Room.act('move', Object.assign({ round: Number(s.round) || 0 }, payload));
   } catch (err) {
-    showToast(err.message || '', 'error');
+    // A quiet refusal (the phone moved to another room with a move in flight) says nothing.
+    if (!err || !err.quiet) showToast((err && err.message) || '', 'error');
     return false;
   }
   const after = ui && ui.snapshot && local ? ui.snapshot(local) : null;

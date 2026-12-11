@@ -746,6 +746,25 @@ Picked from the ideas page of 7 Oct 2026 (round three); the owner asked no extra
 
 - **979 A watcher knows their place in the line.** In winner stays, a watcher's phone shows a slim chip under the opponent's bar (`chRoomLineChipHtml` in JS_RoomChess.html, in `[data-ch-head]` after the pills, so on an upright phone (1A) it sits between the top bar and the board): «🙋 بعد الماتش: انت» when they play next, «⏳ انت التالت في الدور» (`ch_line_nth` with `ch_nth_2..5`, then «انت رقم {n} في الدور»). Not for the two playing, a screen or a tournament. The old line in the bar (`duelRoomWatchNote`) is no longer drawn for chess.
 
+## The audit of 11 Dec 2026: fixed
+
+- **A fallen flag wins before anything else** (K1): in a room, an action other than a move (accept a draw,
+  resign, offer) first asks `chessBoardFlag`; past the grace the game ends on time, not as the draw accepted
+  between the fall and the alarm.
+- **A 960 castle onto the king's own rook's square is not a capture** (K2, `chessDo`): the fifty-move count
+  and the repetition history carry on through it.
+- **«نص الوقت» with the clock off is no handicap** (K3): the server stores `odds: 'none'`
+  (`chessRoomOptions`) and the board shows no ⚖️ tag.
+- **The handicap's giver is the last real winner** (K4, `chessOddsGiver`): `s.streak.id`, never the seat a
+  draw defended; with exactly two a drawn first game gives no handicap, a draw after a win leaves it with the
+  winner. With a line waiting, a drawn first game keeps the duels' rule (the second seat's player is the
+  champion). The room's tag reads the same.
+- **A double tap on «½ عرض تعادل»** (K5) is quiet: the second tap finds its own offer standing.
+- **One phone** (CB1-3): «📊 المراجعة» isn't offered after a «🎯 جرّب الأحسن» practice game (never stored);
+  moves are numbered from the start FEN (`chMoveNo` / `chMoveNoText`: Black first starts at "1…", the FEN's
+  full-move number counts) in the move list, the review's notes and its key-moment chips; the computer's
+  clock is paused while the coach judges your move (`chPauseClock` in `chPlayLocal`'s coach branch).
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

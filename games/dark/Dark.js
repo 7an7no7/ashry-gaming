@@ -697,6 +697,7 @@ function darkAdvance(m, x, y, vx, vy, dt) {
   const sx = vx * DARK_SPEED * dt / n, sy = vy * DARK_SPEED * dt / n;
   let bump = '';
   const cells = [];
+  const ats = [];   // when, in seconds into dt, each of `cells` was entered (the first: from the start)
   const R = DARK_BODY;
   for (let i = 0; i < n; i++) {
     // x first
@@ -723,9 +724,9 @@ function darkAdvance(m, x, y, vx, vy, dt) {
       y = ny;
     }
     const c = Math.floor(y) * m.w + Math.floor(x);
-    if (cells[cells.length - 1] !== c) cells.push(c);
+    if (cells[cells.length - 1] !== c) { ats.push(cells.length ? (i + 1) / n * dt : 0); cells.push(c); }
   }
-  return { x, y, bump, cells };
+  return { x, y, bump, cells, ats };
 }
 
 /** How big each guide's lens is (cells), by how many share the map: a lone guide sees it all. */

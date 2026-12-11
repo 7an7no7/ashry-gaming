@@ -15,6 +15,7 @@
 const oracleT = () => TRANSLATIONS[appState.lang] || TRANSLATIONS.ar;
 let oracleTimer = null;       // the beat between an answer and what comes next
 let oracleBusy = false;       // taps wait while the oracle "thinks"
+let oracleTapAt = 0;          // the last answer or guess reply taken (oracleTapOk)
 let oracleArtUid = 0;
 
 function oracleState() { return appState.oracle || null; }
@@ -23,6 +24,21 @@ function oracleRecord() {
   return appState.oracleRecord;
 }
 function oracleStopTimer() { if (oracleTimer) { clearTimeout(oracleTimer); oracleTimer = null; } oracleBusy = false; }
+/** A second tap within 450 ms is the same tap twice: with motion off the next question or guess is
+ *  drawn at once under the finger, and a double tap answered it too (or spent two guesses). */
+function oracleTapOk() {
+  const now = Date.now();
+  if (now - oracleTapAt < 450) return false;
+  oracleTapAt = now;
+  return true;
+}
+/** A saved game whose last answer is the question still showing (saved between the answer and the
+ *  next step's search): work the next step out now, or the same question is asked twice. */
+function oracleFixStale(g) {
+  if (!g || g.phase !== 'ask' || !g.step || !g.answers.length || g.answers[g.answers.length - 1][0] !== g.step.ask) return;
+  oracleAdvance(g);
+  saveToLocal();
+}
 function oracleLater(ms, fn) {
   if (oracleTimer) clearTimeout(oracleTimer);
   if (!ms) { oracleTimer = null; fn(); return; }
@@ -161,6 +177,7 @@ function startOracle() {
 }
 function continueOracle() {
   if (!oracleState()) { startOracle(); return; }
+  oracleFixStale(oracleState());
   setView('play-oracle');
   renderOracle();
 }
@@ -184,28 +201,35 @@ function oracleFinish(g, won) {
 /* ---------- a turn ---------- */
 function oracleAnswer(a, btn) {
   const g = oracleState();
-  if (!g || oracleBusy || g.phase !== 'ask' || !g.step || !g.step.ask) return;
+  if (!g || oracleBusy || g.phase !== 'ask' || !g.step || !g.step.ask || !oracleTapOk()) return;
   haptic('light');
   g.answers.push([g.step.ask, a]);
   g.note = '';
-  const next = oracleAdvance(g);
-  saveToLocal();
-  if (motionOff()) { renderOracle(); scrollToAction(); return; }
-  // The answer flies into the bubble, the oracle thinks for a beat, then what comes next.
+  if (motionOff()) { oracleAdvance(g); saveToLocal(); renderOracle(); scrollToAction(); return; }
+  // The answer flies into the bubble, the oracle thinks for a beat, then what comes next. The beat is
+  // drawn first and the next step worked out after it is painted: the search takes a tenth of a
+  // second or more on a phone, and the pressed button used to feel dead for that long.
   oracleBusy = true;
   oracleFly(btn, a);
   renderOracle({ interlude: 'think' });
-  oracleLater(650, () => {
-    if (next.guess) {
-      renderOracle({ interlude: 'got' });
-      oracleLater(800, () => { oracleBusy = false; renderOracle(); scrollToAction(); });
-    } else { oracleBusy = false; renderOracle(); scrollToAction(); }
-  });
+  const t0 = Date.now();
+  requestAnimationFrame(() => setTimeout(() => {
+    const next = oracleAdvance(g);
+    saveToLocal();
+    // Left the screen (or started over) meanwhile: the step is kept, nothing is drawn.
+    if (g !== oracleState() || appState.currentView !== 'play-oracle') { oracleBusy = false; return; }
+    oracleLater(Math.max(0, 650 - (Date.now() - t0)), () => {
+      if (next.guess) {
+        renderOracle({ interlude: 'got' });
+        oracleLater(800, () => { oracleBusy = false; renderOracle(); scrollToAction(); });
+      } else { oracleBusy = false; renderOracle(); scrollToAction(); }
+    });
+  }, 0));
 }
 
 function oracleGuessReply(right) {
   const g = oracleState();
-  if (!g || oracleBusy || g.phase !== 'guess' || !g.step || !g.step.guess) return;
+  if (!g || oracleBusy || g.phase !== 'guess' || !g.step || !g.step.guess || !oracleTapOk()) return;
   haptic(right ? 'double' : 'light');
   if (right) {
     g.phase = 'won';
@@ -369,7 +393,8 @@ function renderOracle(opts) {
     html = `<div class="orx orxA">${head}${oracleStage(bubble, 'sure', 'face')}<div class="orxA-side">${oracleGuessButtons(false, leftAfter)}${oracleUndoHtml(g)}${oracleExitHtml(false)}</div></div>`;
   } else if (g.phase === 'won') {
     const e = oracleEntry(g.won);
-    const first = motionFirst('orx-won-' + g.seq);
+    // Marked seen either way; not played on a reload or a language change (o.quiet): motionFirst's memory is empty after a reload.
+    const first = motionFirst('orx-won-' + g.seq) && !o.quiet;
     const nq = g.answers.length, ng = g.rejected.length + 1;
     const guessLabel = [t.oracle_guess_n1, t.oracle_guess_n2, t.oracle_guess_n3][ng - 1] || '';
     html = `<div class="orx orxA orx--end">${oracleStage(`<div class="orx-bubble${first ? ' is-new' : ''}" id="orx-bubble">${escapeHTML(t.oracle_win)}</div>`, 'happy', 'face')}
@@ -384,8 +409,9 @@ function renderOracle(opts) {
     return;
   } else if (g.phase === 'lost') {
     const guessed = g.rejected.map((id) => oracleName(oracleEntry(id))).filter(Boolean).join(' · ');
-    const first = motionFirst('orx-lost-' + g.seq);
-    const recap = String(t.oracle_used_all || '').replace('{q}', g.answers.length).replace('{g}', g.rejected.length);
+    const first = motionFirst('orx-lost-' + g.seq) && !o.quiet;
+    // «و٣ تخمينات», «وتخمين واحد»: the count's own word (it can lose with fewer than three, when nothing is left).
+    const recap = String(t.oracle_used_all || '').replace('{q}', g.answers.length).replace('{gs}', ([t.oracle_guess_0, t.oracle_guess_1, t.oracle_guess_2, t.oracle_guess_3][g.rejected.length] || '').toLowerCase());
     const form = g.sent
       ? `<div class="orx-thanks${motionFirst('orx-thanks-' + g.seq) ? ' is-new' : ''}"><span class="orx-thanks__icon" aria-hidden="true">🙏</span><b>${escapeHTML(t.oracle_thanks)}</b><span class="orx-note"><bdi>${escapeHTML(g.sentName || '')}</bdi> · ${escapeHTML(t.oracle_learn)}</span></div>`
       : `<form class="orx-missform" onsubmit="event.preventDefault(); oracleSendMiss()"><label class="field__label" for="oracle-miss-name">${escapeHTML(t.oracle_field)}</label><input id="oracle-miss-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="${escapeHTML(t.oracle_ph)}"><div class="orx-note">${escapeHTML(t.oracle_learn)}</div><button type="submit" class="btn btn--primary btn--lg">${escapeHTML(t.oracle_send)}</button></form>`;
@@ -419,5 +445,5 @@ onLanguageChange((view) => {
 
 // A reload: the setup as it was, or the game where it was (the same question, the same guess).
 VIEW_RESTORE['setup-oracle'] = () => renderOracleSetup();
-VIEW_RESTORE['play-oracle'] = () => { if (oracleState()) renderOracle({ quiet: true }); else setTimeout(() => setView('setup-oracle'), 50); };
+VIEW_RESTORE['play-oracle'] = () => { if (oracleState()) { oracleFixStale(oracleState()); renderOracle({ quiet: true }); } else setTimeout(() => setView('setup-oracle'), 50); };
 </script>

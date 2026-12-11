@@ -41,7 +41,7 @@ const svT = (key, vars) => {
 
 // sinceKey / since: how long the setter has been up (the host's skip); draft: a خمن الكلمة row being typed;
 // pick: the country a setter picked; seen: what this phone last drew of its own board (the motion).
-const svRoom = { clock: null, clockKey: null, sinceKey: '', since: 0, draft: { key: '', text: '' }, pick: { key: '', code: '' }, emojiKind: 'film', seen: {}, scoreKey: '', myScore: 0, liveHtml: {}, unsure: '' };
+const svRoom = { clock: null, clockKey: null, zeroTimer: null, sinceKey: '', since: 0, draft: { key: '', text: '' }, pick: { key: '', code: '' }, emojiKind: 'film', seen: {}, scoreKey: '', myScore: 0, liveHtml: {}, unsure: '' };
 
 const SV_ICONS = { wordle: '🟩', guessnum: '🔢', flags: '🌍', emoji: '🤔' };
 
@@ -135,6 +135,12 @@ function svFormError(form, text) {
   haptic('heavy');
 }
 
+/** The round's clock has reached 0 by the server's time (the board takes no more guesses). */
+function svTimeIsUp() {
+  const s = (Room.state || {}).shared || {};
+  return s.phase === 'solving' && !!s.endsAt && roomServerNow() >= s.endsAt;
+}
+
 /**
  * Sends a move; a refusal is said in the form it came from. `pend`: the controls the tap
  * came from, greyed at once (disabled, aria-busy) so the tap shows before the server
@@ -144,7 +150,8 @@ async function svSend(action, payload, form, pend) {
   const els = (pend || []).filter(Boolean);
   const was = els.map(el => el.disabled);
   els.forEach(el => { el.disabled = true; el.setAttribute('aria-busy', 'true'); });
-  const undo = () => els.forEach((el, i) => { if (!el.isConnected) return; el.disabled = was[i]; el.removeAttribute('aria-busy'); });
+  // Given back as it was, except a board whose clock ran out while the guess was away (T2): it stays grey.
+  const undo = () => els.forEach((el, i) => { if (!el.isConnected) return; el.disabled = was[i] || svTimeIsUp(); el.removeAttribute('aria-busy'); });
   try {
     await Room.act(action, payload);
     undo();
@@ -224,6 +231,8 @@ function svWordleKey(key) {
   const st = Room.state;
   const s = (st && st.shared) || {};
   if (!st || s.phase !== 'solving' || !st.you || st.you.state !== 'play' || !s.pub) return;
+  // Time's up on this phone: a computer's keyboard types no more either (SO1; the keys on screen are grey).
+  if (svTimeIsUp()) return;
   // A row on its way to the server: the keys wait for its answer (a round trip).
   if (svRoom.sending) return;
   const d = svDraft(s);
@@ -768,6 +777,7 @@ function svHardestHtml(kind, state, tv) {
 
 function svStopClock() {
   if (svRoom.clock) svRoom.clock.stop();
+  clearTimeout(svRoom.zeroTimer);
   svRoom.clock = null;
   svRoom.clockKey = null;
 }
@@ -802,9 +812,13 @@ function svTickClock(state) {
   };
   if (!endsAt) { svStopClock(); return; }
   paint();
+  // Already past 0 (a redraw after an answer came back, a reload): the board drawn live greys out again (T2).
+  if (roomServerNow() >= endsAt) svShowTimeUp(endsAt);
   if (svRoom.clockKey === endsAt && svRoom.clock && svRoom.clock.isRunning()) return;
   svStopClock();
   svRoom.clockKey = endsAt;
+  // Time's up exactly at endsAt by the server's time, not at the clock's next whole-second step (D1).
+  svRoom.zeroTimer = setTimeout(() => { paint(); svShowTimeUp(endsAt); }, Math.max(0, endsAt - roomServerNow()));
   svRoom.clock = createClock({
     seconds: Math.max(0, Math.ceil((endsAt - roomServerNow()) / 1000)),
     onTick: () => {

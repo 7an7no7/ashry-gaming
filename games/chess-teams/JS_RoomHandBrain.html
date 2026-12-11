@@ -144,6 +144,7 @@ const HB_RECALL_PAGE_MS = 3000;     // as HB_RECALL_MS in RoomHandBrain.js; the 
 function hbRecallLeft(state) {
   const s = hbShared(state);
   if (s.phase !== 'play' || s.stage !== 'move' || !s.named || s.named.touched || typeof s.named.at !== 'number' || !s.chess || s.chess.result) return 0;
+  if (hbKindsOf(s.chess.g).length < 2) return 0;   // one kind can move: the call can't change (hbCanRecall, RoomHandBrain.js)
   return Math.max(0, s.named.at + (s.named.ms || HB_RECALL_PAGE_MS) - roomServerNow());
 }
 

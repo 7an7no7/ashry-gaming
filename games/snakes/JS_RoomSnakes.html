@@ -160,7 +160,9 @@ function snkTeamsHtml(state) {
   if (!sizes.length && !size) return '';
   const name = (id) => ((state.players || []).find(p => p.id === id) || {}).name || '…';
   const bot = (id) => !!((state.players || []).find(p => p.id === id) || {}).bot;
-  const opts = [[0, snkT('snk_teams_off')]].concat((sizes.length ? sizes : [size]).map(z => [z, snkT(seated.length / z === 2 ? 'snk_teams_two' : 'snk_teams_size', { n: seated.length / z || '', k: z })]));
+  // A kept size the table no longer divides into reads «فرق من 2», not «2.5 فرق × 2».
+  const teamsLabel = (z) => { const n = seated.length / z; return Number.isInteger(n) && n > 0 ? snkT(n === 2 ? 'snk_teams_two' : 'snk_teams_size', { n: n, k: z }) : snkT('snk_teams_of', { k: z }); };
+  const opts = [[0, snkT('snk_teams_off')]].concat((sizes.length ? sizes : [size]).map(z => [z, teamsLabel(z)]));
   const seg = host ? `<div class="segmented" role="group">${opts.map(([z, label]) => `<button type="button" class="segmented__item ${size === z ? 'is-active' : ''}" onclick="snkTeamModeTap(${z})">${escapeHTML(label)}</button>`).join('')}</div>` : '';
   const teams = size ? snakesTeamGroups(seated, size, lobby.teams) : null;
   let body = '';

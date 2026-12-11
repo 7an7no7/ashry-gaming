@@ -79,7 +79,9 @@ function omAct(btn, action, extra) {
   if (!st || st.game !== 'oldmaid') return;
   if (btn && 'disabled' in btn) btn.disabled = true;
   haptic('light');
-  roomAct(action, Object.assign({ seq: omShared(st).turnSeq }, extra || {}));
+  // Refused or lost (roomAct resolves false): the button comes back, as no redraw may follow.
+  return roomAct(action, Object.assign({ seq: omShared(st).turnSeq }, extra || {}))
+    .then(ok => { if (!ok && btn && btn.isConnected) btn.disabled = false; return ok; });
 }
 
 /** A back of the other hand: the first tap lifts it, a tap on the lifted one takes it. */
@@ -96,7 +98,10 @@ function omTapBack(btn) {
   // Up at once on this phone; the server's lift follows.
   row.querySelectorAll('.om-back').forEach(el => el.classList.toggle('is-lifted', el === btn));
   omLocal.lifting = pos;
-  roomAct('lift', { pos: pos, seq: s.turnSeq });
+  // A lift lost on the way: put the back down again, or every tap on it sends a take the server refuses.
+  roomAct('lift', { pos: pos, seq: s.turnSeq }).then(ok => {
+    if (!ok && omLocal.lifting === pos) { omLocal.lifting = null; omLive(document.getElementById('view-room-oldmaid'), Room.state, false); }
+  });
 }
 
 function omTake() {
@@ -106,7 +111,15 @@ function omTake() {
   haptic('medium');
   const lifted = document.querySelector('#view-room-oldmaid .om-back.is-lifted');
   if (lifted) lifted.classList.add('is-sent');
-  roomAct('take', { seq: s.turnSeq });
+  // The position goes with the take (the server takes it without a lift: a lift overtaken on the HTTP
+  // fallback); refused or lost, the back comes down so another tap starts over.
+  const pos = omLocal.lifting !== null ? omLocal.lifting : (s.aim ? s.aim.pos : null);
+  roomAct('take', pos === null || pos === undefined ? { seq: s.turnSeq } : { seq: s.turnSeq, pos: pos }).then(ok => {
+    if (ok) return;
+    if (lifted) lifted.classList.remove('is-sent');
+    omLocal.lifting = null;
+    omLive(document.getElementById('view-room-oldmaid'), Room.state, false);
+  });
 }
 
 /** Your own hand shuffled in one tap (drag mode): the server shuffles it, omLive slides the cards to their new places. */

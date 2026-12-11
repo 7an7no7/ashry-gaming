@@ -464,6 +464,19 @@ const leave = (r, id, hook = true) => {
 };
 
 {
+  // تحدي المعلومات: the last one who hasn't answered leaving closes the question at once
+  // (the clock would close it ~15 s later, so the robots never saw this go wrong).
+  const r = newRoom(['a', 'b', 'c']);
+  applyRoomAction(r, 'a', 'chooseGame', { game: 'trivia' });
+  applyRoomAction(r, 'a', 'start', { lang: 'ar', count: 5 });
+  applyRoomAction(r, 'a', 'answer', { choice: 0 });
+  applyRoomAction(r, 'b', 'answer', { choice: 1 });
+  check(r.shared.phase === 'answering', 'trivia: two of three answered, the question still open');
+  leave(r, 'c');
+  check(r.shared.phase === 'results', 'trivia: the last one not answered leaving closes the question at once');
+}
+
+{
   // فيبج: nothing published says which option is the truth.
   const r = newRoom(['a', 'b', 'c']);
   applyRoomAction(r, 'a', 'chooseGame', { game: 'fibbage' });
@@ -2667,7 +2680,7 @@ for (const outSee of [undefined, false]) {
   // Nothing anywhere in shared is a number somebody is still holding. Walked
   // value by value: a text search for ":1" also finds "level":1 and "lives":3,
   // which failed this check whenever a 1 or a 3 was dealt.
-  const COUNTERS = new Set(['level', 'maxLevel', 'lives', 'lostSeq', 'held']);
+  const COUNTERS = new Set(['level', 'maxLevel', 'lives', 'livesMax', 'lostSeq', 'held']);
   const sharedNumbers = [];
   const walk = (v, key) => {
     if (COUNTERS.has(key)) return;
@@ -6495,7 +6508,7 @@ Date.now = duelTestClock;
     'solve/flags: while the round is played the table sees how many guesses each board made, not their pins or how close');
   check(SV.flagsStep(12000) === 0 && SV.flagsStep(9000) === 1 && SV.flagsStep(3000) === 2 && SV.flagsStep(1500) === 3 && SV.flagsStep(0) === 4,
     'solve/flags: the map\'s five colours run from far to close');
-  check(roomDeadline(r) === s.endsAt + 500, 'solve: the clock is a server deadline');
+  check(roomDeadline(r) === s.endsAt + 1200, 'solve: the clock is a server deadline');
   clock = s.endsAt + 2000;
   roomTimeout(r, clock);
   check(s.phase === 'result' && s.scores.c === 15 && s.result.rows.find((x) => x.id === 'b').state === 'lost' && s.result.reveal.code === code && !s.result.setterPts,
@@ -8426,8 +8439,10 @@ Date.now = duelTestClock;
     const [W2, B2] = s.seats;
     applyRoomAction(r, W2, 'offerDraw', { move: 0 });
     check(s.chess.offer && s.chess.offer.seat === 0, 'chess room: a draw is offered');
-    check(threwC(() => applyRoomAction(r, W2, 'offerDraw', { move: 0 })) && threwC(() => applyRoomAction(r, W2, 'answerDraw', { accept: true })),
-      'chess room: you can\'t offer twice, or accept your own offer');
+    // A second offer is the double tap's: the offer stands, quietly (no error); your own offer can't be accepted.
+    check(!threwC(() => applyRoomAction(r, W2, 'offerDraw', { move: 0 })) && s.chess.offer && s.chess.offer.seat === 0 &&
+      threwC(() => applyRoomAction(r, W2, 'answerDraw', { accept: true })),
+      'chess room: a second offer changes nothing, and you can\'t accept your own offer');
     applyRoomAction(r, B2, 'answerDraw', { accept: false });
     check(!r.shared.chess.offer && r.shared.phase === 'play', 'chess room: refused, the game goes on');
     check(threwC(() => applyRoomAction(r, W2, 'offerDraw', { move: 0 })), 'chess room: a new offer waits for your next move');
@@ -9550,7 +9565,7 @@ Date.now = duelTestClock;
     const [W, B] = s.teams;
     check(s.phase === 'play' && W.length + B.length === 5 && s.vote.team === 0 && s.vote.n === 0 && s.vote.endsAt === clock + 20000,
       'votechess: White\'s team votes first, on the host\'s 20 seconds');
-    check(roomDeadline(r) === s.vote.endsAt + 400, 'votechess: the server looks again when the vote clock is up');
+    check(roomDeadline(r) === s.vote.endsAt + 800, 'votechess: the server looks again when the vote clock is up');
     check(refused(() => applyRoomAction(r, B[0], 'vote', { from: 'e7', to: 'e5', n: 0 })), 'votechess: the other team can\'t vote');
     check(refused(() => applyRoomAction(r, W[0], 'vote', { from: 'e2', to: 'e5', n: 0 })), 'votechess: an illegal move is refused');
     applyRoomAction(r, W[0], 'vote', { from: 'g1', to: 'f3', n: 0 });
@@ -11306,7 +11321,7 @@ Date.now = duelTestClock;
     'race/queens: the solution wins - first, in 20 seconds - and the round goes on');
   clock += 5000; applyRoomAction(r, 'b', 'move', { marks: solved, round: 1 });
   clock += 5000; applyRoomAction(r, 'c', 'move', { marks: solved, round: 1 });
-  check(s.solved.length === 3 && s.closeAt === clock + 10000 && s.endsAt === s.closeAt && roomDeadline(r) === s.closeAt + 500,
+  check(s.solved.length === 3 && s.closeAt === clock + 10000 && s.endsAt === s.closeAt && roomDeadline(r) === s.closeAt + 1200,
     'race Fast 3: the third to finish closes the round ten seconds later (the clock brought forward)');
   clock += 4000; applyRoomAction(r, 'd', 'move', { marks: solved, round: 1 });
   check(s.progress.d.state === 'won' && s.phase === 'solving', 'race Fast 3: a finish inside the grace counts, the round still open');
@@ -11344,7 +11359,7 @@ Date.now = duelTestClock;
   const solved3 = (() => { const m = new Array(49).fill(0); sol3.forEach((c, row) => { m[row * 7 + c] = 2; }); return m; })();
   clock += 40000; applyRoomAction(r, 'b', 'move', { marks: solved3, round: 2 });
   const due = roomDeadline(r);
-  check(due === s.endsAt + 500 && s.endsAt === s.startAt + 180000, 'race: the fixed clock is the round\'s deadline');
+  check(due === s.endsAt + 1200 && s.endsAt === s.startAt + 180000, 'race: the fixed clock is the round\'s deadline');
   clock = due;
   roomTimeout(r, clock);
   check(s.phase === 'result' && s.progress.a.state === 'lost' && s.progress.b.state === 'won' && s.scores.b === 14 + 15 && s.scores.a === 15,
@@ -11538,8 +11553,13 @@ Date.now = duelTestClock;
       'race/strands: a line that isn\'t straight, or a single cell, is refused');
     // A straight line that reads no word: nothing happens, the bar stays.
     const first = x.words[0];
-    const other = [0, 1, 2].filter((i) => !first.cells.some((c) => c === i));
-    applyRoomAction(r, 'a', 'move', { cells: other.length >= 2 ? other.slice(0, 2) : [0, 1], round: 1 });
+    // Two cells side by side in a row, neither on the first word (the old pick of [0, 1, 2] minus
+    // the word could leave [0, 2], which isn't a line: the refusal threw and stopped the whole run).
+    let other = [0, 1];
+    for (let i = 0; i < 63; i++) {
+      if (i % 8 !== 7 && !first.cells.includes(i) && !first.cells.includes(i + 1)) { other = [i, i + 1]; break; }
+    }
+    applyRoomAction(r, 'a', 'move', { cells: other, round: 1 });
     check(s.progress.a.done === 0 && r.secrets.a.board.found.length === 0, 'race/strands: a wrong line finds nothing');
     applyRoomAction(r, 'a', 'move', { cells: first.cells.slice().reverse(), round: 1 });
     check(s.progress.a.done === 1 && r.secrets.a.board.found[0].w === first.w && r.secrets.a.board.found[0].wi === 0 && r.secrets.b.board.found.length === 0 && !('found' in s.progress.a),
@@ -15604,6 +15624,26 @@ Date.now = duelTestClock;
   check(bz.shared.buzzes.length === 0, 'buzzer: a press for the last question can\'t lead the next one');
   applyRoomAction(bz, 'b', 'buzz', { round: 2 });
   check(bz.shared.buzzes.length === 1 && bz.shared.buzzes[0].id === 'b', 'buzzer: out last question, in again this one');
+  // A double tap on the host's verdict counts once: the second names someone no longer first.
+  {
+    const dt = newRoom(['h', 'a', 'b', 'c']);
+    applyRoomAction(dt, 'h', 'chooseGame', { game: 'buzzer' });
+    applyRoomAction(dt, 'h', 'start', {});
+    clock += 10; applyRoomAction(dt, 'a', 'buzz', { round: 1 });
+    clock += 10; applyRoomAction(dt, 'b', 'buzz', { round: 1 });
+    clock += 1000;
+    applyRoomAction(dt, 'h', 'wrong', { id: 'a' });
+    applyRoomAction(dt, 'h', 'wrong', { id: 'a' });          // the double tap
+    check(dt.shared.buzzes.length === 1 && dt.shared.buzzes[0].id === 'b' && (dt.shared.out || []).indexOf('b') === -1,
+      'buzzer: a second ❌ for the same player does not put the next one out');
+    applyRoomAction(dt, 'h', 'correct', { id: 'b' });
+    const after = dt.shared.round;
+    clock += 10; applyRoomAction(dt, 'c', 'buzz', { round: 2 });   // the next question's first press
+    clock += 1000;
+    applyRoomAction(dt, 'h', 'correct', { id: 'b' });        // the double tap, after c pressed
+    check(after === 2 && dt.shared.round === 2 && (dt.shared.scores || {}).b === 1 && !(dt.shared.scores || {}).c,
+      'buzzer: a second ✅ for the same player scores nobody else and deals nothing');
+  }
 
   // الجرس: the line is by when each phone was pressed, not by arrival (the owner, 1 Oct 2026).
   {
@@ -17172,6 +17212,8 @@ console.log('• the secret mission');
     gone(r, z);
     check(r.shared.phase === 'draw' && r.shared.drawers.length === 2, 'hear: a drawer who leaves takes their page');
     gone(r, D);
+    check(r.shared.phase === 'collect', 'hear: a describer who leaves mid-drawing gives the phones their moment to hand in');
+    applyRoomAction(r, x, 'hand', { round: 2, strokes: strokesOf(r._hear.pic.s) });
     check(r.shared.phase === 'grade' && r.shared.drawings.length === 2 && !r.shared.descPts, 'hear: a describer who leaves mid-drawing sends the pages to the grading');
     applyRoomAction(r, r.hostId, 'toVote', { round: 2 });
     check(r.shared.phase === 'vote', 'hear: the vote after a describer left');
@@ -18561,6 +18603,31 @@ console.log('• the secret mission');
   check(shut.why === 'shut' && shut.who[0] === 0 && refused(() => BW.bwPlay(box, 1, { wall: { r: 7, c: 1, o: 'v' } })),
         'blockway: a wall that shuts someone in completely is refused');
   check(BW.bwWallCheck(box, { r: 6, c: 2, o: 'v' }).steps[0] > 0, 'blockway: and one that leaves a way says how long it is');
+  // Every seat, not only the first (a check looking at seat 0 alone passed the box above): on a board
+  // of 2 and of 4, a 2×2 box in a corner away from the seat's home, closed by its second wall.
+  {
+    // The corner, its first wall, its closing wall: h lies under rows r..r+1, v beside columns c..c+1.
+    const CORNER = {
+      b: { at: [8, 0], first: { r: 6, c: 0, o: 'h' }, last: { r: 7, c: 1, o: 'v' } },
+      t: { at: [0, 0], first: { r: 1, c: 0, o: 'h' }, last: { r: 0, c: 1, o: 'v' } },
+      l: { at: [0, 0], first: { r: 1, c: 0, o: 'h' }, last: { r: 0, c: 1, o: 'v' } },
+      r: { at: [0, 8], first: { r: 1, c: 7, o: 'h' }, last: { r: 0, c: 6, o: 'v' } }
+    };
+    const SPOTS = [[4, 2], [4, 4], [4, 6], [2, 4]];
+    const bad = [];
+    [2, 4].forEach((n) => {
+      for (let seat = 0; seat < n; seat++) {
+        const bx = BW.bwNewBoard(n);
+        const k = CORNER[bx.sides[seat]];
+        bx.pos = bx.sides.map((sd, i) => (i === seat ? k.at.slice() : SPOTS[i].slice()));
+        bx.walls = [Object.assign({ by: 0 }, k.first)];
+        const other = (seat + 1) % n;
+        const res = BW.bwWallCheck(bx, k.last);
+        if (!(res.why === 'shut' && JSON.stringify(res.who) === JSON.stringify([seat]) && refused(() => BW.bwPlay(bx, other, { wall: k.last })))) bad.push(n + ':' + seat);
+      }
+    });
+    check(!bad.length, 'blockway: a wall that shuts in any seat, on a board of 2 or 4, is refused' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : ''));
+  }
   let turnsOk = true;
   for (let k = 0; k < 4; k++) for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
     const [a, z] = BW.bwTurnSq(r, c, k);

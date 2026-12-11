@@ -30,7 +30,10 @@ const BMP_R = 38;                         // a car's bumper, a circle
 const BMP_RING_R = 440;                   // الحلبة: the platform's radius
 const BMP_COLORS = ['#e5383b', '#3f73d6', '#e9b52a', '#35a35a', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const BMP_SEND_MS = 66;                   // the controller's beat: ~15 a second
-const BMP_MOVE_SEND_MS = 33;              // a stick that moved goes out from its own move, at most this often (the owner, 8 Oct 2026: steering lagged a beat)
+// A stick that moved goes out from its own move, at most this often (the owner, 8 Oct 2026: steering lagged a beat).
+// 40, not 33, and the beat below waits as long after any send: on a 120 Hz screen the two together with
+// the pings passed the server's 30 a second, and it dropped boosts and releases silently.
+const BMP_MOVE_SEND_MS = 40;
 const BMP_KEEP_MS = 800;                  // an input that hasn't changed is resent this often
 const BMP_PING_MS = 1500;
 const BMP_STALE_MS = 1500;                // the TV lets go of a stick not heard from this long
@@ -588,7 +591,9 @@ ROOM_GAMES.bumper = {
     if (bmp.me && bmp.me.round !== s.round) bmp.me = null;
     const sig = ['bmp', s.round, s.phase, bmp.mode, bmp.tilt.auto, bmpHasScreen(state), state.youAreHost, driver, appState.lang,
       s.phase === 'over' ? JSON.stringify(s.results) + JSON.stringify(s.wins) + JSON.stringify(s.picks || {}) : '',
-      bmpIsBall(s) ? bmpSideOf(state, me) + bmpShirtNo(state, me) : ''].join('|');
+      // The shirt's number is painted in place below, not rebuilt: a teammate ahead leaving renumbers it,
+      // and a rebuild mid-drag left the finger still down on a pad that never heard it.
+      bmpIsBall(s) ? bmpSideOf(state, me) : ''].join('|');
     renderRoomFrame(el, sig, () => {
       if (s.phase === 'over' && bmpIsBall(s)) return bmpBallOverHtml(state, s, t) + (driver ? bmpSidesHtml(state, bmpX('next_side')) + bmpGarageHtml(state) : '') + renderRoomPlayerStrip(state);
       if (s.phase === 'over') return bmpOverHtml(state, s, t) + (driver ? bmpGarageHtml(state) : '') + renderRoomPlayerStrip(state);
@@ -646,7 +651,11 @@ ROOM_GAMES.bumper = {
     });
     refreshRoomPlayerStrip(el, state);
     if (s.phase === 'over') bmpCarSync(state);
-    if (bmpIsBall(s)) bmpBallPhone(el, state);
+    if (bmpIsBall(s)) {
+      bmpBallPhone(el, state);
+      const no = el.querySelector('.bmp-shirt__no'), n = String(bmpShirtNo(state, me));
+      if (no && no.textContent !== n) no.textContent = n;
+    }
     if (s.phase === 'play' && driver) bmpControllerOn(); else bmpControllerOff();
     bmpWirePad();
     bmpLandLayout();
@@ -923,7 +932,7 @@ function bmpControllerOn() {
   // answers again without a tap; one that never allowed it still asks in the Gas button's tap.
   const O = window.DeviceOrientationEvent;
   if (bmp.mode === 'tilt' && !bmp.tilt.on && (bmp.tilt.granted || !(O && typeof O.requestPermission === 'function'))) bmpTiltAsk();
-  if (!bmp.sendTimer) bmp.sendTimer = setInterval(bmpSendNow, BMP_SEND_MS);
+  if (!bmp.sendTimer) bmp.sendTimer = setInterval(() => { if (Date.now() - (bmp.lastSentAt || 0) >= BMP_MOVE_SEND_MS) bmpSendNow(); }, BMP_SEND_MS);
   if (!bmp.pingTimer) { bmpPing(); bmp.pingTimer = setInterval(bmpPing, BMP_PING_MS); }
   if (!bmp.uiTimer) bmp.uiTimer = setInterval(bmpPaintPhone, 200);
   if (!bmp.wake) {
@@ -1802,7 +1811,14 @@ TV_GAMES.bumper = {
     const s = state.shared || {};
     if (bmpBallHold(state)) return;                                  // the golden goal's moment plays on
     if (s.phase === 'over' && bmpIsBall(s)) bmpBallOverAfter(document.getElementById('view-room-tv'), state);
-    if (s.phase !== 'play' || !bmpIsLead(state)) { bmpTvStop(true); return; }
+    if (s.phase !== 'play') { bmpTvStop(true); return; }
+    if (!bmpIsLead(state)) {
+      // Another screen is the lead now: this one stops being its voice (it went on echoing the phones'
+      // pings as the lead). Its rink and save are kept: made lead again, it carries on from them.
+      bmpTvStop(true);
+      if (bmp.tv) bmp.tv.lead = false;
+      return;
+    }
     bmpTvStart(state, rebuilt);
   }
 };
@@ -1916,7 +1932,8 @@ function bmpTvSyncCars(state) {
 /** A message from a phone. */
 function bmpTvHear(d) {
   const g = bmp.tv;
-  if (!g || !d.from) return;
+  // A screen that isn't the lead runs no rink: nothing to hear (its message log only grew).
+  if (!g || !d.from || !g.lead) return;
   const now = Date.now();
   g.msgs.push(now);
   const car = g.cars[d.from];
@@ -2036,6 +2053,9 @@ function bmpTvFrame(ts) {
   bmpTvSyncCars(state);
   let dt = Math.min(0.05, (ts - g.last) / 1000);
   g.last = ts;
+  // The effects (sparks, pops, balloon bits, confetti) move by the time that passed, not a 60th a frame:
+  // at 30 fps they lasted twice as long, on a 120 Hz screen half.
+  g.fxDt = dt;
   const now = bmpServerNow();
   if (g.ball) bmpBallTick(g, state, now);
   const running = g.ball ? bmpBallLive(g, s, now) : now >= s.startAt && now < s.endsAt && !g.done;
@@ -2045,8 +2065,8 @@ function bmpTvFrame(ts) {
     bmpTvStep(step, running, state, now);
     dt -= step;
   }
-  g.sparks = g.sparks.filter(p => (p.t -= 1 / 60) > 0);
-  g.pops = g.pops.filter(p => (p.t -= 1 / 60) > 0);
+  g.sparks = g.sparks.filter(p => (p.t -= g.fxDt) > 0);
+  g.pops = g.pops.filter(p => (p.t -= g.fxDt) > 0);
   bmpTvCheckDone(state);
   bmpTvSounds(s, now, running);
   if (!g.ball && (now >= s.endsAt || g.done) && !g.reported) bmpTvReport(state);
@@ -2411,7 +2431,7 @@ function bmpFlatView(g, stage) {
         ctx.fillText(c.name + (g.st.mode === 'balloons' && !c.ghost ? ' ' + '●'.repeat(c.lives) : ''), c.x, c.y - BMP_R * (kind === 'bumper' ? 1.4 : 1.7));
       });
       if (g.ball) bmpBallFlatBall(ctx, g);
-      g.sparks.forEach(p => { p.x += p.vx / 60; p.y += p.vy / 60; ctx.fillStyle = '#fde047'; ctx.globalAlpha = p.t / 0.45; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); });
+      g.sparks.forEach(p => { p.x += p.vx * (g.fxDt || 0); p.y += p.vy * (g.fxDt || 0); ctx.fillStyle = '#fde047'; ctx.globalAlpha = p.t / 0.45; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); });
       ctx.globalAlpha = 1;
       bmpOverlayText(ctx, state, now, BMP_W, BMP_H, 1);
     }
@@ -2801,7 +2821,7 @@ function bmp3dView(g, stage, T) {
         v.horn.visible = Date.now() - c.hornFx < 700;
         v.bl.forEach((b, i) => {
           if (b.gone) {
-            if (b.popT > 0 && b.popT < 0.2) { b.popT += 1 / 60; const s = 1 + b.popT * 4; b.b.scale.set(s, s, s); }
+            if (b.popT > 0 && b.popT < 0.2) { b.popT += g.fxDt || 1 / 60; const s = 1 + b.popT * 4; b.b.scale.set(s, s, s); }
             else { b.b.visible = false; b.str.visible = false; }
           } else {
             b.b.position.y = 1.4 + (i === 1 ? 0.18 : 0) + Math.sin(tt * 2 + i) * 0.04;
@@ -2827,14 +2847,15 @@ function bmp3dView(g, stage, T) {
       }
       // Sparks and balloon bits.
       let n = 0;
-      g.sparks.forEach(p => { if (n >= MAXP) return; pPos[n * 3] = W(p.x += p.vx / 60); pPos[n * 3 + 1] = 0.45 + (0.45 - p.t) * 1.2; pPos[n * 3 + 2] = Z(p.y += p.vy / 60); n++; });
+      const fx = g.fxDt || 0;
+      g.sparks.forEach(p => { if (n >= MAXP) return; pPos[n * 3] = W(p.x += p.vx * fx); pPos[n * 3 + 1] = 0.45 + (0.45 - p.t) * 1.2; pPos[n * 3 + 2] = Z(p.y += p.vy * fx); n++; });
       pGeo.setDrawRange(0, n);
       pGeo.attributes.position.needsUpdate = true;
       for (let i = confetti.length - 1; i >= 0; i--) {
         const m = confetti[i], u = m.userData;
-        u.t -= 1 / 60; u.vy -= 6 / 60;
-        m.position.x += u.vx / 60; m.position.y += u.vy / 60; m.position.z += u.vz / 60;
-        m.rotation.x += u.spin / 60; m.rotation.y += u.spin / 90;
+        u.t -= fx; u.vy -= 6 * fx;
+        m.position.x += u.vx * fx; m.position.y += u.vy * fx; m.position.z += u.vz * fx;
+        m.rotation.x += u.spin * fx; m.rotation.y += u.spin * fx / 1.5;
         if (u.t <= 0) { scene.remove(m); confetti.splice(i, 1); }
       }
       tune.frame(performance.now(), true);

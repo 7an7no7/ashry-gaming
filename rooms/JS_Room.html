@@ -144,6 +144,8 @@ const Room = (() => {
 
   const handleDropped = (message) => {
     const wasIn = !!session;
+    // Gone or removed: «ارجع للغرفة» stops offering it (forgetLastRoom).
+    if (session && typeof forgetLastRoom === 'function') forgetLastRoom(session.code);
     session = null; state = null; lastSignature = '';
     disconnect();
     failPending(message);
@@ -491,7 +493,13 @@ const Room = (() => {
           const id = nextId++;
           const timer = setTimeout(() => {
             pending.delete(id);
-            reject(new Error(roomErrText('timeout')));
+            // No answer is not a refusal: the move is held in the socket and may still land
+            // when the network comes back (a 14 s gap did). Marked unsure, so roomAct gives the
+            // button back without a red «جرّب تاني»; the next state decides (and a dead socket
+            // is found by the ping below: «بنرجّع الاتصال», roomNetNotice).
+            const err = new Error(roomErrText('timeout'));
+            err.unsure = true;
+            reject(err);
             ping(3000);
           }, ACK_TIMEOUT);
           pending.set(id, { resolve, reject, timer, sentAt: Date.now() });
@@ -527,7 +535,8 @@ const Room = (() => {
       const { code, playerId, key } = session;
       session = null; state = null; lastSignature = '';
       disconnect();
-      failPending('لست في غرفة');
+      // Quiet: the player chose to leave; a move still in flight needs no «لست في غرفة».
+      failPending('لست في غرفة', true);
       remember();
       emit(true);
       if (typeof updateRoomBanner === 'function') updateRoomBanner();
@@ -724,7 +733,8 @@ function roomMoveOnHtml(state, html, orElse) {
 /* برنامج السهرة's result pause (~6 s, then the table): the server refuses another round of the game
    just played (programGuard, RoomProgram.js), so its buttons aren't drawn meanwhile - the program's
    bar has «⏭» for the host. True when `code` (a button's markup or onclick) is one of those. */
-const ROOM_PROG_HELD = /'(playAgain|restart|tourNew|nextRound|nextQuestion|nextGame)'/;
+// Two send theirs through a helper: كلمة واحدة's justOneNextRound(n) and باغ هاوس's bhPlayAgain().
+const ROOM_PROG_HELD = /'(playAgain|restart|tourNew|nextRound|nextQuestion|nextGame)'|\b(justOneNextRound|bhPlayAgain)\(/;
 function roomProgHeld(code, state) {
   const st = state || (typeof Room !== 'undefined' ? Room.state : null);
   return !!(st && st.program && st.program.phase === 'result' && ROOM_PROG_HELD.test(String(code || '')));
@@ -1282,7 +1292,7 @@ async function roomRenameMe() {
     roomName.set(name);
     haptic('light');
   } catch (err) {
-    showToast(err.message || '', 'error');
+    if (!err.quiet) showToast(err.message || '', 'error');
   }
 }
 
@@ -1344,6 +1354,16 @@ function rememberLastRoom(code) {
   if (!code || code === lastRoomSeen) return;
   lastRoomSeen = code;
   try { localStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
+}
+
+/** The room is gone, or this phone was removed from it: no «ارجع للغرفة» to a dead code
+    (or to a stranger's room that has reused it) for the rest of the 6 hours. */
+function forgetLastRoom(code) {
+  try {
+    const r = JSON.parse(localStorage.getItem(LAST_ROOM_KEY) || 'null');
+    if (!code || (r && r.code === code)) localStorage.removeItem(LAST_ROOM_KEY);
+  } catch (e) {}
+  if (!code || lastRoomSeen === code) lastRoomSeen = '';
 }
 
 function lastRoom() {
@@ -1527,6 +1547,7 @@ async function roomJoinFromForm() {
     lobbySkeleton(false);
     setView('room-join');
     const msg = String(err.message || '');
+    if (msg.indexOf('ROOM_NOT_FOUND') !== -1) forgetLastRoom(code);
     // Someone in the room has this phone's name: who, and - their phone gone a while - «ده أنا» (1278).
     if (err.taken && err.taken.name) roomTakenCard(code, name, err.taken);
     // An older server: the field comes back to change it.
@@ -1804,13 +1825,14 @@ function roomStartPress(btn, on) {
   }
 }
 
-async function roomStartGame() {
+async function roomStartGame(el) {
   const game = ROOM_GAMES[Room.state && Room.state.game];
   if (!game) return showToast(roomErrText('game'), 'error');
   if (roomStartBusy) return;
   // Its options have been set once on this phone: folded from the next lobby on.
   rememberOptions('lobbyOptsSeen', { [Room.state.game]: 1 });
-  const btn = document.getElementById('room-start-btn');
+  // The TV draws its own Start, with no id, and passes itself (roomStartGame(this)).
+  const btn = (el && el.isConnected) ? el : document.getElementById('room-start-btn');
   roomStartBusy = true;
   if (btn) btn.disabled = true;
   roomStartPress(btn, true);
@@ -1832,7 +1854,7 @@ async function roomStartGame() {
     const needEl = document.getElementById('room-start-need');
     const onLobby = !(Room.state && Room.state.youAreScreen) && appState.currentView === 'room-lobby';
     if (onLobby && needEl && Number(needEl.dataset.short || 0) > 0 && typeof blockStartAt === 'function') blockStartAt(needEl);
-    else showToast(err.message || roomErrText('start'), 'error');
+    else if (!err.quiet) showToast(err.message || roomErrText('start'), 'error');
   }
 }
 
@@ -2126,7 +2148,9 @@ function roomPickGame(id, el) {
 
 /* The pick this phone has drawn before the server has it: `game` (null = back to the list;
    undefined = none waiting). renderRoomLobby draws it over an older state of this room until
-   the server's state has the same game, the move is refused, or 4 s pass. */
+   the server's state has the same game, or the move is answered. The timer is only a backstop past
+   the answer's own (10 s on the socket, 12 s over HTTP): at 4 s a slow network's pick fell back
+   to the list and jumped to the game when the answer came. */
 const roomPickLocal = { game: undefined, code: '', timer: null, seq: 0 };
 function roomPickClear() {
   clearTimeout(roomPickLocal.timer);
@@ -2147,7 +2171,7 @@ function roomPickNow(game) {
   const seq = ++roomPickLocal.seq;
   roomPickLocal.game = game || null;
   roomPickLocal.code = st.code;
-  roomPickLocal.timer = setTimeout(() => { if (roomPickLocal.seq === seq) { roomPickClear(); roomPickRedraw(); } }, 4000);
+  roomPickLocal.timer = setTimeout(() => { if (roomPickLocal.seq === seq) { roomPickClear(); roomPickRedraw(); } }, 13000);
   const sent = game ? roomAct('chooseGame', { game: game }) : roomAct('backToHub');
   if (appState.currentView === 'room-lobby') renderRoomLobby(st);
   sent.then((ok) => {

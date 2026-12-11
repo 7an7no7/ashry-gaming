@@ -98,3 +98,6 @@ time (the audit of 6 Oct 2026).
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec, the owner's D1): `MONKEY_GRACE_MS` 500 → 1200, and the phone greys the turn out at the server's `endsAt` itself (a timer by `roomServerNow()`, not the clock's next whole second), so a letter tapped in the last moment on a slow network is not a quarter. With «ربع تلقائي» off, a timed-out turn draws no keypad or name box and the server refuses a late letter or name («خلص الوقت - المضيف بيقرر»): the host's «+¼ وتخطّي» used to be lost to it. One phone: «تراجع» that gives the turn back to a player who has since become a monkey (a swap) moves it on to the next who can play.
+
+- 12 Dec 2026 (audit of 11 Dec): an undo or a status edit that leaves the turn on a player who is now a monkey moves it on (`monkeyUndoLetter`, `submitStatusUpdate`).

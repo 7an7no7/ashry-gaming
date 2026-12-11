@@ -404,6 +404,8 @@ const tourStart = (room, playerId, payload, game) => {
   };
   room._tourHidden = {};
   room.secrets = {};
+  // What only the screen saw of the game before (battleship's radar counts) is not the tournament's.
+  room.screenOnly = null;
   room.phase = 'play';
   tourAdvance(room, Date.now(), TOUR_DRAW_MS);
   room.shared.board = scoreboardOf(room);
@@ -435,6 +437,7 @@ const tourNew = (room, playerId, payload, game) => {
   bankNightPoints(room, s.board);
   room.shared = {};
   room.secrets = {};
+  room.screenOnly = null;
   room._tourHidden = null;
   kind.stay(room, playerId, settings);
 };

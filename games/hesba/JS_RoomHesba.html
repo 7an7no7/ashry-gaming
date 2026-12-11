@@ -16,9 +16,12 @@
 
 let hesbaRoomClock = null;
 let hesbaRoomAutoSent = '';
+let hesbaRoomEnded = '';     // the deal and round whose time is up on this phone (set at endsAt exactly)
+let hesbaRoomSending = '';   // the deal and round of an exact answer on its way to the server
+let hesbaRoomCheered = '';   // the result whose sound and confetti already played on this phone
 
 function hesbaRoomStopClock() {
-  if (hesbaRoomClock) hesbaRoomClock.stop();
+  if (hesbaRoomClock) { clearTimeout(hesbaRoomClock.endT); hesbaRoomClock.stop(); }
   hesbaRoomClock = null;
 }
 onRoomClocksReset(hesbaRoomStopClock);
@@ -38,22 +41,27 @@ function hesbaRoomBoard(state) {
 const hesbaRoomName = (state, pid) => ((state.players || []).find(p => p.id === pid) || {}).name || '';
 const hesbaRoomMine = (state) => ((state.shared || {}).sent || {})[Room.me] || null;
 const hesbaClockLeft = (s) => Math.max(0, Math.ceil(((s.endsAt || 0) - roomServerNow()) / 1000));
+const hesbaRoomKey = (state) => { const s = (state && state.shared) || {}; return [(state || {}).code, s.dealId, s.round].join('|'); };
+/** Time is up on this phone: the clock reads 0, or the end timer fired at endsAt (D1). */
+const hesbaRoomOver = (state) => hesbaClockLeft((state && state.shared) || {}) <= 0 || hesbaRoomEnded === hesbaRoomKey(state);
+/** Who is in the round and still here (a leaver stays on the server's roster for the night). */
+const hesbaRoomIds = (state) => ((state.shared || {}).roster || []).filter(id => (state.players || []).some(p => p.id === id));
 
 /* --- the phone's taps ---------------------------------------------------------------- */
 
 function hesbaRTap(k) {
   const state = Room.state;
   const s = (state && state.shared) || {};
-  if (s.phase !== 'play' || (s.roster || []).indexOf(Room.me) === -1 || hesbaClockLeft(s) <= 0) return;
+  if (s.phase !== 'play' || (s.roster || []).indexOf(Room.me) === -1 || hesbaRoomOver(state)) return;
   const b = hesbaRoomBoard(state);
   const el = document.getElementById('view-room-hesba');
   const before = hxRects(el);
   const pool = hxPool(b);
   const fromVal = b.slots[k] === null ? 0 : pool[b.slots[k]];
   const r = hxTap(b, k);
-  if (r === 'bad') {
+  if (r === 'bad' || r === 'big') {
     haptic('error');
-    showToast(hxT().hesba_bad_step || '', 'error');
+    showToast((r === 'big' ? hxT().hesba_too_big : hxT().hesba_bad_step) || '', 'error');
     hxShake(el && el.querySelector(`.hxa-tile[data-slot="${k}"]`));
     return;
   }
@@ -62,6 +70,7 @@ function hesbaRTap(k) {
   if (r === 'sel') { hesbaRoomPaint(state, true); return; }
   haptic('light');
   const v = hxPool(b)[r.merged];
+  if (v === s.target) hesbaRoomSending = hesbaRoomKey(state);   // drawn as «✓ بالظبط» while it goes
   hesbaRoomPaint(state, true, { fresh: true, hit: v === s.target });
   hxMergeFx(el, before, r, { from: fromVal });
   if (v === s.target) {
@@ -108,7 +117,16 @@ function hesbaRSend() {
   if (mine && mine.d <= best.d) return;
   // Only the steps that made it: the rest of the board stays this phone's own.
   const steps = hesbaRStepsTo(b, best.at);
-  roomAct('send', { round: s.round, steps: steps.steps, pick: steps.pick });
+  const key = hesbaRoomKey(state);
+  // An exact answer shows «✓ بالظبط» only while it is on its way or once the server holds it:
+  // a send that fails gives the button back, so the answer can go again (it used to lock).
+  if (best.d === 0) hesbaRoomSending = key;
+  roomAct('send', { round: s.round, steps: steps.steps, pick: steps.pick }).then(ok => {
+    if (hesbaRoomSending === key) hesbaRoomSending = '';
+    const now = Room.state;
+    if (now && now.game === 'hesba' && hesbaRoomKey(now) === key && (now.shared || {}).phase === 'play'
+      && appState.currentView === 'room-hesba' && (!ok || best.d === 0)) hesbaRoomPaint(now, true);
+  });
 }
 
 /** The steps a number needs, renumbered to a pool of their own: what the server replays. */
@@ -135,21 +153,42 @@ function hesbaRoomArmClock(state) {
   if (hesbaRoomClock && hesbaRoomClock.key === key) return;
   hesbaRoomStopClock();
   if (s.phase !== 'play' || !s.endsAt) return;
-  const paint = () => {
+  const live = () => {
     const st = Room.state;
     const sh = (st && st.shared) || {};
-    if (!st || st.game !== 'hesba' || sh.phase !== 'play' || [st.code, sh.dealId, sh.round].join('|') !== key) { hesbaRoomStopClock(); return; }
-    const left = hesbaClockLeft(sh);
+    return st && st.game === 'hesba' && sh.phase === 'play' && [st.code, sh.dealId, sh.round].join('|') === key ? st : null;
+  };
+  // Time is up: the closest goes by itself (if it beats what was sent) and the board locks.
+  const timeUp = (st) => {
+    const sh = st.shared || {};
+    hesbaRoomEnded = key;
+    const el = document.getElementById('hx-rclock');
+    if (el) { el.textContent = soloTime(0); el.classList.add('is-low'); }
+    if (hesbaRoomAutoSent !== key && (sh.roster || []).indexOf(Room.me) !== -1) { hesbaRoomAutoSent = key; hesbaRSend(); }
+    hesbaRoomStopClock();
+    if (appState.currentView === 'room-hesba') hesbaRoomPaint(st, true);   // the board locks at 0:00
+  };
+  const paint = () => {
+    const st = live();
+    if (!st) { hesbaRoomStopClock(); return; }
+    const left = hesbaClockLeft(st.shared);
     const el = document.getElementById('hx-rclock');
     if (el) { el.textContent = soloTime(left); el.classList.toggle('is-low', left <= 10); }
-    if (left <= 0) {
-      if (hesbaRoomAutoSent !== key && (sh.roster || []).indexOf(Room.me) !== -1) { hesbaRoomAutoSent = key; hesbaRSend(); }
-      hesbaRoomStopClock();
-      if (appState.currentView === 'room-hesba') hesbaRoomPaint(st, true);   // the board locks at 0:00
-    }
+    if (left <= 0) timeUp(st);
+  };
+  // The owner's D1 (11 Dec 2026): time is up at the server's endsAt exactly, not at the clock's
+  // next whole second (up to a second later, which ate most of the server's 1.5 s grace).
+  const atEnd = () => {
+    if (!hesbaRoomClock || hesbaRoomClock.key !== key) return;
+    const st = live();
+    if (!st) { hesbaRoomStopClock(); return; }
+    const ms = (st.shared.endsAt || 0) - roomServerNow();
+    if (ms > 0) { hesbaRoomClock.endT = setTimeout(atEnd, ms); return; }   // the server's time moved
+    timeUp(st);
   };
   hesbaRoomClock = createClock({ countUp: true, onTick: paint });
   hesbaRoomClock.key = key;
+  hesbaRoomClock.endT = setTimeout(atEnd, Math.max(0, s.endsAt - roomServerNow()));
   paint();
 }
 
@@ -160,7 +199,7 @@ function hesbaRoomStripHtml(state) {
   const s = state.shared || {};
   const t = hxT();
   const sent = s.sent || {};
-  const ids = (s.roster || []);
+  const ids = hesbaRoomIds(state);
   const n = ids.filter(id => sent[id]).length;
   const ds = ids.filter(id => sent[id]).map(id => sent[id].d);
   const near = ds.length ? Math.min.apply(null, ds) : null;
@@ -173,7 +212,7 @@ function hesbaPeopleHtml(state, lg) {
   const s = state.shared || {};
   const t = hxT();
   const sent = s.sent || {};
-  return `<div class="hxa-people">${(s.roster || []).map(id => {
+  return `<div class="hxa-people">${hesbaRoomIds(state).map(id => {
     const x = sent[id];
     const line = !x ? escapeHTML(t.hesba_working || '') : x.d === 0
       ? escapeHTML(hxFill(t.hesba_sent_exact, { v: x.v }))
@@ -214,13 +253,17 @@ function hesbaRoomPaint(state, force, fx) {
   const best = hxBest(b, s.target);
   const mine = hesbaRoomMine(state);
   const hit = (fx && fx.hit) || (mine && mine.d === 0) || best.d === 0;
-  const over = hesbaClockLeft(s) <= 0;
+  const over = hesbaRoomOver(state);
   const better = !mine || best.d < mine.d;
-  const primary = hit
+  // «✓ بالظبط» only once the server holds the exact answer, or while it is on its way; a send
+  // that failed leaves «ابعت N» to tap again. After 0:00 the label says what the server has,
+  // never this board's closest (that may never have arrived).
+  const held = (mine && mine.d === 0) || (best.d === 0 && hesbaRoomSending === hesbaRoomKey(state));
+  const primary = held
     ? `<button type="button" class="btn btn--success" disabled>✓ ${escapeHTML(t.hesba_exact_btn || '')}</button>`
     : better && !over
-      ? `<button type="button" class="btn btn--primary" onclick="hesbaRSend()">${escapeHTML(t.hesba_send || '')} <b class="metric">${best.v}</b></button>`
-      : `<button type="button" class="btn btn--primary" disabled>${escapeHTML(hxFill(t.hesba_you_sent, { v: mine ? mine.v : best.v }))}</button>`;
+      ? `<button type="button" class="btn btn--${best.d === 0 ? 'success' : 'primary'}" onclick="hesbaRSend()">${escapeHTML(t.hesba_send || '')} <b class="metric">${best.v}</b></button>`
+      : `<button type="button" class="btn btn--primary" disabled>${escapeHTML(mine ? hxFill(t.hesba_you_sent, { v: mine.v }) : (t.hesba_no_answer || ''))}</button>`;
   const lock = hit || over;
   el.innerHTML = `
     <div class="hx hxa">
@@ -250,11 +293,13 @@ function hesbaWinHtml(state, big) {
   if (!w.length) {
     return `<div class="hxa-win is-none"><span class="hxa-win__big" aria-hidden="true">🤷</span><div><span class="hx-eyebrow">${escapeHTML(hxFill(t.hesba_round_of, { n: s.round, m: s.rounds }))}</span><b class="hxa-win__name">${escapeHTML(t.hesba_nobody || '')}</b><span class="hxa-win__sub">${escapeHTML(t.hesba_nobody_sub || '')}</span></div></div>`;
   }
-  const names = w.map(id => hesbaRoomName(state, id)).filter(Boolean);
+  // The names and the number the server kept (r.names, r.v): a winner who left is still named.
+  const names = w.map((id, i) => hesbaRoomName(state, id) || (r.names || [])[i] || '').filter(Boolean);
   const x = (s.sent || {})[w[0]] || {};
+  const v = r.v !== undefined && r.v !== null ? r.v : x.v;
   const sub = r.exact
     ? hxFill(t.hesba_exact_in, { t: soloTime((r.at || 0) / 1000) }) + ` · ${t.hesba_target || ''} ${s.target}`
-    : hxFill(t.hesba_near_line, { v: x.v, d: r.off });
+    : hxFill(t.hesba_near_line, { v: v !== undefined ? v : '', d: r.off });
   return `<div class="hxa-win${r.exact ? '' : ' is-near'}">
       <span class="hxa-win__faces">${w.slice(0, 3).map(id => hxFace(state, id, big ? 'hx-face--xl' : 'hx-face--lg')).join('')}</span>
       <div><span class="hx-eyebrow">${escapeHTML(w.length > 1 ? t.hesba_round_shared : t.hesba_round_to)}</span><b class="hxa-win__name">${names.map(n => `<bdi>${escapeHTML(n)}</bdi>`).join(' · ')}</b><span class="hxa-win__sub">${escapeHTML(sub)}</span></div>
@@ -265,7 +310,7 @@ function hesbaWayCardHtml(state) {
   const s = state.shared || {};
   const r = s.result || {};
   const t = hxT();
-  const title = r.wayOf ? hxFill(escapeHTML(t.hesba_way_of || ''), { name: '<bdi>' + escapeHTML(hesbaRoomName(state, r.wayOf)) + '</bdi>' }) : escapeHTML(t.hesba_one_way || '');
+  const title = r.wayOf ? hxFill(escapeHTML(t.hesba_way_of || ''), { name: '<bdi>' + escapeHTML(hesbaRoomName(state, r.wayOf) || r.wayName || '') + '</bdi>' }) : escapeHTML(t.hesba_one_way || '');
   return `<div class="hx-card hx-way"><div class="hx-card__title">${title} · <span class="metric">${s.target}</span></div>${hxLadderHtml(r.way || [], [state.code, s.dealId, s.round].join('|'))}</div>`;
 }
 
@@ -273,7 +318,7 @@ function hesbaWayCardHtml(state) {
 function hesbaBoardHtml(state) {
   const s = state.shared || {};
   const t = hxT();
-  const rows = (s.board || []).slice(0, 8);
+  const rows = s.board || [];   // everyone (up to 12): the last rows used to be cut at 8
   return `<div class="hx-card hx-board"><div class="hx-card__title">${escapeHTML(hxFill(t.hesba_rounds_won, { n: s.round, m: s.rounds }))}</div>
     ${rows.map((p, i) => {
       const x = (s.sent || {})[p.id];
@@ -334,13 +379,17 @@ ROOM_GAMES.hesba = {
         ${host}
         ${renderRoomPlayerStrip(state)}
       </div>`);
-    if (fresh) {
+    // The sound and confetti once a result (a redraw - the host away, a face, the language -
+    // used to replay them); the scoreboard still animates on every rebuild.
+    const cheer = [state.code, s.dealId, s.round, s.phase].join('|');
+    if (fresh && hesbaRoomCheered !== cheer) {
+      hesbaRoomCheered = cheer;
       const r = s.result || {};
       const mineWon = (r.winners || []).indexOf(Room.me) !== -1;
       if (mineWon) { playSound('success'); afterReveal(el, () => { if (typeof confetti === 'function') confetti({ particleCount: 90, spread: 70, origin: { y: 0.4 } }); }); }
       else if (over) afterReveal(el, () => { if (typeof confetti === 'function') confetti({ particleCount: 70, spread: 70 }); });
-      if (typeof animateScoreboards === 'function') animateScoreboards(el);
     }
+    if (fresh && typeof animateScoreboards === 'function') animateScoreboards(el);
     refreshRoomPlayerStrip(el, state);
   }
 };
@@ -360,6 +409,7 @@ function hesbaSetOpt(patch) {
 
 /* The TV's clock: the server's endsAt, read by the server's time; the last five seconds tick. */
 let hesbaTvClock = null;
+let hesbaTvCheered = '';
 function hesbaTvClockStop() { if (hesbaTvClock) hesbaTvClock.stop(); hesbaTvClock = null; }
 onRoomClocksReset(hesbaTvClockStop);
 function hesbaTvClockArm(s) {
@@ -381,7 +431,7 @@ function hesbaTvClockArm(s) {
 TV_GAMES.hesba = {
   sig: (state) => {
     const s = state.shared || {};
-    return [s.phase, s.round, JSON.stringify(s.sent || {}), (s.roster || []).join(), (state.players || []).map(p => p.face ? 1 : 0).join('')].join('|');
+    return [s.phase, s.round, JSON.stringify(s.sent || {}), hesbaRoomIds(state).join(), (state.players || []).map(p => p.face ? 1 : 0).join('')].join('|');
   },
   frame(state) {
     hxStyle();
@@ -428,7 +478,9 @@ TV_GAMES.hesba = {
   after(state, rebuilt) {
     const s = state.shared || {};
     hesbaTvClockArm(s);
-    if (rebuilt && s.phase !== 'play') {
+    const cheer = [state.code, s.dealId, s.round, s.phase].join('|');
+    if (rebuilt && s.phase !== 'play' && hesbaTvCheered !== cheer) {
+      hesbaTvCheered = cheer;   // once a result, not on every rebuild
       const el = document.getElementById('view-room-tv');
       if ((s.result || {}).winners && s.result.winners.length) afterReveal(el, () => { playSound('success'); if (typeof confetti === 'function') confetti({ particleCount: 90, spread: 80 }); });
     }

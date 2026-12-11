@@ -140,8 +140,8 @@ ROOM_GAMES.justone = {
       const gsig = 'guessing|' + s.dealId + '|' + s.round + '|' + amGuesser + '|' + clues.length + '|' + removed + '|' + state.youAreHost + '|' + appState.lang;
       renderRoomFrame(el, gsig, () => head + `
         <div class="card">
-          ${removed ? `<p class="field__hint" style="text-align:center; color: var(--danger)">
-              🚫 ${t.clues_removed_msg || 'تم حذف تلميحات متشابهة'} (${removed})</p>` : ''}
+          ${removed ? `<p class="field__hint tx-danger" style="text-align:center">
+              ${t.clues_removed_msg || '🚫 تم حذف تلميحات متشابهة'} (${removed})</p>` : ''}
           <div class="jo-clues">
             ${clues.map(c => `<span class="jo-clue-card">${escapeHTML(c.text)}</span>`).join('')
               || `<span class="tool-desc">${t.jo_no_clues || 'لم يتبق أي تلميح!'}</span>`}
@@ -215,7 +215,10 @@ async function submitJustOneClue() {
 
 async function submitJustOneGuess() {
   const input = document.getElementById('jo-guess');
-  await roomAct('submitGuess', { guess: (input.value || '').trim() });
+  // An empty guess would end the round as a miss (the server refuses it too, RoomJustOne.js).
+  const g = (input.value || '').trim();
+  if (!g) return;
+  await roomAct('submitGuess', { guess: g });
 }
 
 /* ==========================================================================

@@ -44,7 +44,8 @@ const bx = {
   timer: null,       // the clocks, painted in place
   show: null,        // the opening running on this page: { key, root, raf, ... }
   seen: new Set(),   // play-once keys
-  local: null        // this phone's step and number for the box: { key, step, v }
+  local: null,       // this phone's step and number for the box: { key, step, v }
+  sending: null      // the box key of a bid on its way to the server (a reload forgets it: BW5)
 };
 
 /* --- small helpers ------------------------------------------------------------ */
@@ -426,8 +427,19 @@ function bxRunShow(root, state) {
     if (!R.winnerId) return bxT('box_res_nobody', { k: bxKind(R.kind) });
     if (dealt) return bxT('box_res_deal', { w: winnerName, v: bxAmt(R.deal), k: bxKind(R.kind) + (R.kind === 'treasure' ? ' (' + bxAmt(R.value) + ')' : '') });
     if (R.kind === 'treasure') v.v = bxAmt(R.value);
-    if (R.kind === 'scorpion') v.v = bxAmt(eff(m => m.from === R.winnerId && m.to === null));
-    if (R.kind === 'bill') v.v = bxAmt(R.value);
+    // What really went (BW1): a winner who bid all they had pays the bill or feeds the scorpion nothing.
+    if (R.kind === 'scorpion') {
+      const n = eff(m => m.from === R.winnerId && m.to === null);
+      if (!n) return bxT('box_res_scorpion_none', v);
+      v.v = bxAmt(n);
+    }
+    if (R.kind === 'bill') {
+      const paid = (R.moves || []).filter(m => !m.at && m.from === R.winnerId && m.to);
+      if (!paid.length) return bxT('box_res_bill_none', v);
+      // Money ran out on the way round: the whole of what was paid, not «N each».
+      if (paid.some(m => m.n !== paid[0].n)) return bxT('box_res_bill_part', { w: winnerName, v: bxAmt(paid.reduce((a, m) => a + m.n, 0)) });
+      v.v = bxAmt(paid[0].n);
+    }
     if (R.kind === 'steal') { v.v = bxAmt(eff(m => m.from === R.victimId && m.to === R.winnerId)); v.x = bxIso(bxNameOf(state, R.victimId)); }
     if (R.kind === 'double') v.v = bxAmt(eff(m => m.from === null && m.to === R.winnerId) || pay * (R.x2 ? 4 : 2));
     const k = R.kind === 'double' ? (R.coin === 'heads' ? 'box_res_heads' : 'box_res_tails') : R.kind === 'steal' && !R.victimId ? 'box_res_empty' : 'box_res_' + R.kind;
@@ -671,6 +683,18 @@ function bxRunShow(root, state) {
   if (target >= BX_T) { P = []; FT = []; }
   popTidy();
   frame(S.t); draw();
+  // Motion off: the still last frame at once, but the lines and the host's «next box» still come at
+  // their moments (the server takes «next» only once the show is over: BW2).
+  if (motionOff() && now() < TE) {
+    paintFroms(now());
+    const at = [...new Set(froms.map(el => Number(el.dataset.bxFrom)))].concat([TE]).filter(x => x > now());
+    at.forEach(x => setTimeout(() => {
+      if (show.dead || !stage.isConnected) return;
+      paintFroms(now());
+      if (now() >= TE - 0.01) { endNow(Room.state || state); stage.dataset.bxDone = key; if (bx.show === show) bx.show = null; }
+    }, Math.max(0, (x - now()) * 1000) + 30));
+    return;
+  }
   if (target >= TE) endNow(state);
   if (target >= BX_T) { stage.dataset.bxDone = key; return; }
   S.live = true;
@@ -759,18 +783,29 @@ function bxConfirm() {
   const st = Room.state;
   const s = (st && st.shared) || {};
   if (!st || (s.phase !== 'talk' && s.phase !== 'bid')) return;
+  // The last call's clock is at 0 on this phone: the bids are closed (BW5; the server drops a late one).
+  if (s.phase === 'bid' && s.bidEndsAt && bxServerNow() >= s.bidEndsAt) return;
   const l = bxLocalFor(st);
   l.step = 'wait';
+  bx.sending = l.key;
   bxSaveLocal();
   haptic('medium');
   // The waiting step drawn at once, not when the server answers (the owner, 8 Oct 2026: felt slow).
   ROOM_GAMES.box.render(st);
   // A bid that didn't get there (no answer, the socket gone) puts this phone back on its bid,
   // rather than leave it on «you bid N» while the box opens with it as a pass.
-  Room.act('bid', { box: s.box, amount: l.v, insure: !!l.ins }).catch((err) => {
-    const now = Room.state;
-    const cur = now && now.game === 'box' ? bxLocalFor(now) : null;
+  const back = (answered) => {
+    if (bx.sending === l.key) bx.sending = null;
+    const now = (answered && answered.shared) ? answered : Room.state;
+    const ph = now && now.shared && now.shared.phase;
+    // Only while the bids are open: a bid that closed the auction has no «you.bid» any more.
+    if (ph !== 'talk' && ph !== 'bid') return;
+    const cur = now.game === 'box' ? bxLocalFor(now) : null;
     if (cur && cur.key === l.key && cur.step === 'wait' && !(now.you && typeof now.you.bid === 'number')) { cur.step = 'bid'; bxSaveLocal(); ROOM_GAMES.box.render(now); }
+  };
+  // Answered without the bid on the server (dropped as late) puts this phone back on its bid too.
+  Room.act('bid', { box: s.box, amount: l.v, insure: !!l.ins }).then(back, (err) => {
+    back(null);
     if (!(err && err.quiet)) showToast((err && err.message) || 'تعذر تنفيذ الإجراء', 'error');
   });
 }
@@ -792,7 +827,10 @@ function bxDeal(take) {
   if (s.phase !== 'offer' || !s.offer || s.offer.winnerId !== Room.me) return;
   haptic('medium');
   document.querySelectorAll('#view-room-box [data-bx-deal]').forEach((b) => { b.disabled = true; });
-  roomAct('deal', { box: s.box, take: !!take });
+  // Not taken (a timeout, a lost socket): both buttons back for the rest of the 8 s (BW4).
+  roomAct('deal', { box: s.box, take: !!take }).then(ok => {
+    if (!ok) document.querySelectorAll('#view-room-box [data-bx-deal]').forEach((b) => { b.disabled = false; });
+  });
 }
 /** The offer on every phone: the old host, the money, 8 seconds; the winner's two buttons. */
 function bxPhoneOfferHtml(state) {
@@ -862,6 +900,8 @@ function bxPhoneBidHtml(state) {
   const max = bxMyMoney(state);
   if (l.v > max) l.v = max;
   const mine = state.you && typeof state.you.bid === 'number';
+  // «Waiting» with no bid on the server and none on its way (a reload mid-send): back to the bid (BW5).
+  if (!mine && l.step === 'wait' && bx.sending !== l.key) { l.step = 'bid'; bxSaveLocal(); }
   if (mine || l.step === 'wait') {
     const n = mine ? state.you.bid : l.v;
     return `${bxPhoneTopHtml(state, 'wait')}

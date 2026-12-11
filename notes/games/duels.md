@@ -389,3 +389,5 @@ Picked from the ideas page of 7 Oct 2026 (round three); the owner asked no extra
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
 - 6 Oct 2026 (the audit): winner stays banks the night for everyone who sat down this session (`s.sat`, kept by `duelSeatNext` for every duel on the duels' seats - خمّن مين, حرب السفن and شطرنج too), not only the pair seated when the room moves on.
+
+- 12 Dec 2026 (audit of 11 Dec): «مين هيكسب؟» settles each game for chess, حرب السفن and خمّن مين in winner stays, and for the team ways of كونكت ٤ and خمّن مين (`duelResultBoard`, RoomGames.js).

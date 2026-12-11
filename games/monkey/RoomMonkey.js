@@ -9,7 +9,7 @@
    ========================================================================== */
 const MONKEY_ROOM_MODES = ['letters', 'chain', 'names'];
 const MONKEY_TIMERS = [0, 15, 30, 45, 60];
-const MONKEY_GRACE_MS = 500;   // 1500 -> 500 (the owner, 8 Oct 2026: felt slow); the phone shows the end at its own 0
+const MONKEY_GRACE_MS = 1200;  // 1500 -> 500 (the owner, 8 Oct 2026: felt slow); 500 -> 1200 (the owner, D1 of Dec 2026: a letter on a slow network got a quarter); the phone shows the end at endsAt
 
 const monkeyRoomAction = (room, playerId, action, payload) => {
   if (action === 'start' || action === 'playAgain') {
@@ -50,6 +50,8 @@ const monkeyRoomAction = (room, playerId, action, payload) => {
   if (action === 'letter') {
     if (s.mode !== 'letters') throw new Error('ليست لعبة حروف');
     if (!isTurn) throw new Error('دور لاعب آخر');
+    // Timed out with «ربع تلقائي» off: the host decides; a late letter would move the turn on and lose the quarter.
+    if (s.timedOut) throw new Error('خلص الوقت - المضيف بيقرر');
     // A monkey doesn't play (a swap or the host's quarters can leave the turn on one).
     if ((s.quarters[playerId] || 0) >= 4) throw new Error('القرد ما بيلعبش');
     const ch = monkeyFold(String((payload && payload.ch) || '')).charAt(0);
@@ -125,6 +127,7 @@ const monkeyRoomAction = (room, playerId, action, payload) => {
   if (action === 'name') {
     if (s.mode === 'letters') throw new Error('ليست لعبة أسماء');
     if (!isTurn) throw new Error('دور لاعب آخر');
+    if (s.timedOut) throw new Error('خلص الوقت - المضيف بيقرر');
     const text = String((payload && payload.text) || '').trim().slice(0, 40);
     const f = monkeyFold(text);
     if (!f) throw new Error('اكتب اسماً');

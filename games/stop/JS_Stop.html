@@ -468,6 +468,8 @@ function stopStandingsHtml(t) {
 
 function finishStopRound() {
   const s = stopState();
+  // The result closed with the phone's back (or after a reload): «خلص» opens it again.
+  if (s.phase === 'done') { showStopResult(); return; }
   if (s.phase !== 'score') return;
   s.players.forEach(p => { s.totals[p] = (s.totals[p] || 0) + stopRoundTotal(p); });
   if (s.round >= s.rounds) {

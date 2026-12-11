@@ -69,6 +69,8 @@ const triviaAction = (room, playerId, action, payload) => {
   if (action === 'answer') {
     // Aimed at an earlier question: dropped, or it would land on this one.
     if (staleTap(payload, 'qIndex', s.qIndex)) return;
+    // Already in: a re-send after a lost reply is fine even once the question has closed.
+    if (room._answers && room._answers[playerId]) return;
     if (s.phase !== 'answering') throw new Error('انتهى وقت الإجابة');
     if ((s.roster || []).indexOf(playerId) === -1) throw new Error('لست ضمن هذه الجولة');
     const choice = Number(payload && payload.choice);

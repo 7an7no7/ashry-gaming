@@ -220,8 +220,10 @@ const hbName = (room, kind) => {
   s.stage = 'move';
 };
 
-/** Can the Brain still change the call? Until the Hand touches a piece, and HB_RECALL_MS (+ the network's grace). */
+/** Can the Brain still change the call? Until the Hand touches a piece, and HB_RECALL_MS (+ the network's grace).
+ *  Never when only one kind can move: there is nothing to change it to, so nobody waits out the window. */
 const hbCanRecall = (s, now) => !!(s && s.phase === 'play' && s.stage === 'move' && s.named && !s.named.touched &&
+  s.chess && hbKinds(s.chess.g).length > 1 &&
   typeof s.named.at === 'number' && now <= s.named.at + (s.named.ms || HB_RECALL_MS) + HB_RECALL_GRACE_MS);
 
 /** The Brain changes the call: the same move, another kind; the window it had is not lengthened. */

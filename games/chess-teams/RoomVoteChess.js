@@ -61,7 +61,7 @@
 
 const VC_SECS = [20, 30, 60];
 const VC_SECS_DEFAULT = 30;
-const VC_GRACE_MS = 400;          // a vote tapped as the clock ends still counts
+const VC_GRACE_MS = 800;          // a vote tapped as the clock ends still counts (the owner's D1, 11 Dec 2026: 400 lost votes on a slow network)
 const VC_TALLIES_KEPT = 12;
 const VC_MIN_PLAYERS = 2;
 

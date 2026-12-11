@@ -59,6 +59,8 @@ const snkThemeOf = (id) => (id && id !== 'classic' && SNK_THEMES[id]) || null;
 
 /** The players' colours (SNAKES_COLORS): red, blue, yellow, green, pink, violet. */
 const SNK_HEX = { r: '#e5383b', b: '#1e6fd9', y: '#f2b705', g: '#2a9d4a', p: '#ff4fa3', v: '#7b5cff' };
+/** The ink on a player's colour: white reads 1.8:1 on yellow, 3:1 on pink, 3.5:1 on green - those take the dark ink. */
+const snkOnHex = (key) => (key === 'y' || key === 'g' || key === 'p') ? SNK_INK : '#fff';
 const SNK_C = SNAKES_C, SNK_STEP = 4, SNK_NS = 'http://www.w3.org/2000/svg';
 /** The drawing's box: the frame edge to edge (-22..622) and the mat under it; its width over its height sizes the board. */
 const SNK_VB = [-23, -36, 646, 700];
@@ -1284,7 +1286,8 @@ let snkTumbleRun = null;
 function snkTumbleStart(pid) {
   snkTumbleStop(false);
   const c = snkView.c, p = c && c.players[pid];
-  if (!c || !c.die || !p || motionOff()) return;
+  // snkStill, not motionOff: the board plays its rolls under the device's reduce-motion too (snkStill).
+  if (!c || !c.die || !p || snkStill()) return;
   const d = c.die, pips = d.querySelector('.snk-pips');
   const x = snkClamp(p.x, 30, 570), y = Math.max(20, p.y - 62), t0 = performance.now();
   const run = { raf: 0, c: c, d: d, last: 0, until: t0 + 4000 };
@@ -2812,7 +2815,7 @@ function snkSyncPlayers(c, g, me, keep) {
       // The disc under whoever's turn it is, and «أنت» on a plate under your own feet (the owner's sheet,
       // 3 Oct 2026): under the feet, so it never covers a square's number. CSS shows each when it applies.
       e.innerHTML = `<ellipse class="snk-updisc" cx="0" cy="17" rx="22" ry="7.5" fill="${col}"/>` + snkPersonSvg(col) +
-        `<g class="snk-metag" transform="translate(0 31)"><rect x="-16" y="-7.5" width="32" height="15" rx="7.5" fill="${col}" stroke="${SNK_INK}" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="Noto Kufi Arabic,system-ui,sans-serif">${escapeHTML(snkT('xo_you'))}</text></g>`;
+        `<g class="snk-metag" transform="translate(0 31)"><rect x="-16" y="-7.5" width="32" height="15" rx="7.5" fill="${col}" stroke="${SNK_INK}" stroke-width="1.6"/><text y="4" text-anchor="middle" font-size="10.5" font-weight="800" fill="${snkOnHex(g.colors[id])}" font-family="Noto Kufi Arabic,system-ui,sans-serif">${escapeHTML(snkT('xo_you'))}</text></g>`;
       p = c.players[id] = { e: e, id: id, col: col, n: 0, x: 0, y: 0, k: 1, hidden: false };
     }
     p.order = i;
@@ -3035,6 +3038,8 @@ function snkFeed(g, ctx) {
   if (quiet || fresh.length > 6) {
     c.shownSeq = maxSeq;
     snkSettleTo(c, g);
+    // With the motion off the queue never drains (liveEnd is set there), so the recap opens at once.
+    if (snkStill() && g.phase === 'gameover') c.liveEnd = c.key;
     return 0;
   }
   let ms = Math.max(0, c.busyUntil - Date.now());
@@ -3419,7 +3424,7 @@ function snkStripHtml(k) {
     const av = place !== -1 ? (teams ? '🏠' : (['🥇', '🥈', '🥉'][place] || String(place + 1))) : k.bots && k.bots[pid] ? '🤖' : escapeHTML(initial);
     const sqText = sq >= 100 && teams ? snkT('snk_home') : sq ? snkT('snk_on_sq', { n: sq }) : snkT('snk_on_mat');
     return `<div class="snk-chip ${pid === up ? 'is-turn' : ''} ${place !== -1 ? 'is-done' : ''} ${away ? 'is-away' : ''}" style="--pc:${SNK_HEX[col] || '#888'}" data-snk-chip="${escapeHTML(pid)}">
-        <span class="snk-chip__av" aria-hidden="true">${av}</span>
+        <span class="snk-chip__av" aria-hidden="true"${place === -1 ? ` style="color:${snkOnHex(col)}"` : ''}>${av}</span>
         <span class="snk-chip__who">
           <span class="snk-chip__name">${escapeHTML(name)}${pid === k.me && name !== snkT('xo_you') ? ` <small>· ${escapeHTML(snkT('xo_you'))}</small>` : ''}</span>
           <span class="snk-chip__sq metric">${escapeHTML(sqText)}</span>
@@ -3518,7 +3523,7 @@ function snkBarHtml(k) {
   if (rollFor) {
     const fname = k.names[forId] || '…';
     const initial = typeof duelInitial === 'function' ? duelInitial(fname) : fname.charAt(0);
-    label = `<span class="snk-bar__for" style="--pc:${SNK_HEX[g.colors[forId]] || '#888'}" aria-hidden="true">${escapeHTML(initial)}</span><span class="snk-bar__forname">${escapeHTML(snkT('snk_roll_btn_for', { name: fname }))}</span>`;
+    label = `<span class="snk-bar__for" style="--pc:${SNK_HEX[g.colors[forId]] || '#888'};color:${snkOnHex(g.colors[forId])}" aria-hidden="true">${escapeHTML(initial)}</span><span class="snk-bar__forname">${escapeHTML(snkT('snk_roll_btn_for', { name: fname }))}</span>`;
   }
   return `<div class="snk-bar ${canRoll ? 'is-mine' : ''}" data-snk-bar>
       <span class="snk-bar__dot" style="background:${col}" aria-hidden="true"></span>

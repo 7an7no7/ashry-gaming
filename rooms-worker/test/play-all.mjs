@@ -165,7 +165,14 @@ class Bot {
   }
 
   async must(action, payload) {
-    const res = await this.act(action, payload);
+    let res = await this.act(action, payload);
+    // The room's own limit on one phone (MOVE_LIMIT in 5 s, room.js): a robot playing a whole سكرو
+    // game in a few seconds can pass it, which no person can. Wait for the window to turn, as a
+    // phone would, rather than fail on the test's own speed (it did one run in four, 12 Dec 2026).
+    for (let i = 0; i < 8 && !res.ok && res.error === 'على مهلك شوية'; i++) {
+      await sleep(800);
+      res = await this.act(action, payload);
+    }
     if (!res.ok) throw new Error(`${this.name} ${action}: ${res.error}`);
     return res;
   }
@@ -2136,11 +2143,16 @@ async function autonextRobots() {
   await H.must('chooseGame', { game: 'trivia' });
   await H.must('start', { lang: 'ar', count: 5, autoNext: true });
   await all(everyone, (s) => s.shared.phase === 'answering' && s.shared.qIndex === 0, 'autonext: trivia starts');
-  const answerAll = async () => { for (const b of people) await b.must('answer', { choice: 0, qIndex: b.state.shared.qIndex }); };
-  await answerAll();
+  // Every phone answers question q once it shows it: a robot whose push came late used to answer from
+  // its old state, after the question had closed («انتهى وقت الإجابة» crashed the weekly check).
+  const answerAll = async (q) => {
+    await all(everyone, (s) => s.shared.phase === 'answering' && s.shared.qIndex === q, `autonext: question ${q + 1} on every phone`);
+    for (const b of people) await b.must('answer', { choice: 0, qIndex: q });
+  };
+  await answerAll(0);
   await all(everyone, (s) => s.shared.phase === 'results' && typeof s.shared.nextAt === 'number' && s.shared.nextMs === 8000, 'autonext: the result carries the count on every phone and the TV');
   await all(everyone, (s) => s.shared.phase === 'answering' && s.shared.qIndex === 1 && !('nextAt' in s.shared), 'autonext: the server deals the next question by itself', 16000);
-  await answerAll();
+  await answerAll(1);
   await all(everyone, (s) => s.shared.phase === 'results' && s.shared.qIndex === 1 && typeof s.shared.nextAt === 'number', 'autonext: question 2\'s count');
   check((await J.act('autoPause', { key: J.state.shared.nextFor })).ok === false, 'autonext: a player can\'t pause while the host is here');
   await H.must('autoPause', { key: 'q0' });
@@ -2154,12 +2166,12 @@ async function autonextRobots() {
   await H.must('nextQuestion', { qIndex: 1 });
   check(H.state.shared.qIndex === 2, 'autonext: a stale «التالي» is dropped');
   for (let q = 2; q < 4; q++) {
-    await answerAll();
-    await H.waitFor((s) => s.shared.phase === 'results' && s.shared.qIndex === q, `autonext: question ${q + 1}'s result`);
+    await answerAll(q);
+    await all(everyone, (s) => s.shared.phase === 'results' && s.shared.qIndex === q, `autonext: question ${q + 1}'s result`);
     await H.must('nextQuestion', { qIndex: q });
-    await H.waitFor((s) => s.shared.phase === 'answering' && s.shared.qIndex === q + 1, `autonext: the host's «التالي» still skips the count (question ${q + 2})`);
+    await all(everyone, (s) => s.shared.phase === 'answering' && s.shared.qIndex === q + 1, `autonext: the host's «التالي» still skips the count (question ${q + 2})`);
   }
-  await answerAll();
+  await answerAll(4);
   await all(everyone, (s) => s.shared.phase === 'results' && s.shared.qIndex === 4 && typeof s.shared.nextAt === 'number', 'autonext: the last question counts to the end too');
   await all(everyone, (s) => s.shared.phase === 'gameover' && !('nextAt' in s.shared), 'autonext: the last result goes to the podium by itself', 16000);
   await sleep(1200);
@@ -2193,7 +2205,8 @@ async function errRobots() {
     headers: { 'content-type': 'text/plain;charset=UTF-8', 'user-agent': ua || 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' },
     body: JSON.stringify(body)
   }).then((r) => r.text().then(() => r));   // read, so no socket is left open
-  const tag = 'rb' + Math.random().toString(36).slice(2, 8);   // this run's own message, so an older one isn't counted
+  // This run's own message, so an older one isn't counted: letters only, since /err blanks 3+ digits in a row.
+  const tag = 'rb' + Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6);
   const r1 = await post({ b: '20260930120000', m: `Cannot read properties of undefined (reading '${tag}') 'منى كتبت الكلمة دي' https://evil.example/x?room=ABCD`, f: 'roomRender@index:1234:56', v: 'room-lobby' });
   check(r1.status === 204, 'err: a report is answered 204');
   await post({ b: '20260930120000', m: `Cannot read properties of undefined (reading '${tag}') 'منى كتبت الكلمة دي' https://evil.example/x?room=ABCD`, f: 'roomRender@index:1234:56', v: 'room-lobby' },
@@ -4809,7 +4822,12 @@ async function screwSeg() {
   };
 
   const skDo = async (bot, action, payload = {}) => {
-    const res = await bot.act(action, Object.assign({ seq: bot.state.shared.turnSeq }, payload));
+    let res = await bot.act(action, Object.assign({ seq: bot.state.shared.turnSeq }, payload));
+    // The room's limit on one phone's moves (see must): the robots play faster than any table.
+    for (let i = 0; i < 8 && !res.ok && res.error === 'على مهلك شوية'; i++) {
+      await sleep(800);
+      res = await bot.act(action, Object.assign({ seq: bot.state.shared.turnSeq }, payload));
+    }
     if (!res.ok) throw new Error(`skrew: ${bot.name} ${action} ${JSON.stringify(payload)}: ${res.error}`);
     await skSettle(res.state.version);
     skLearn();

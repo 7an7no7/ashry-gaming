@@ -134,8 +134,20 @@ function progOpenBuilder() {
   prog.pickSearch = '';
   progRenderBuilder();
   const m = document.getElementById('prog-modal');
-  if (m) m.classList.remove('hidden');
+  if (m) { progWatchClose(m); m.classList.remove('hidden'); }
   haptic('light');
+}
+/* The sheet closed some other way than progCloseBuilder (the phone's back, the edge swipe,
+   Escape: closeModal straight): an edit left the program paused on every screen, and an open
+   options pane was dropped. Do what progCloseBuilder does; after it, prog.edit is already null. */
+function progWatchClose(m) {
+  if (m.dataset.closeWatch || typeof MutationObserver !== 'function') return;
+  m.dataset.closeWatch = '1';
+  new MutationObserver(() => {
+    if (!m.classList.contains('hidden') || !(prog.edit || prog.pane === 'opts')) return;
+    if (prog.pane === 'opts') progOptsDone(true);
+    progEditEnd();
+  }).observe(m, { attributes: true, attributeFilter: ['class'] });
 }
 function progCloseBuilder() {
   const body = document.getElementById('prog-modal-body');
@@ -429,7 +441,7 @@ function progEditOpen() {
   prog.pickSearch = '';
   progRenderBuilder();
   const m = document.getElementById('prog-modal');
-  if (m) m.classList.remove('hidden');
+  if (m) { progWatchClose(m); m.classList.remove('hidden'); }
   haptic('light');
 }
 

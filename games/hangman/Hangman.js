@@ -284,8 +284,11 @@ const hmFound = (pattern) => (pattern || []).filter(c => c !== '' && c !== ' ').
 /** Every letter of the word has been guessed. */
 const hmSolved = (word, guessed) => hmPattern(word, guessed).every(c => c !== '');
 
-/** The same word, as the keyboard types it, with or without the spaces. */
-const hmSameWord = (a, b) => hmLettersOf(a).map(hmFold).join('') === hmLettersOf(b).map(hmFold).join('');
+/** A typed guess's letters and digits only: «مدرسة.» is مدرسة and «ب!» is the letter ب, not a wrong word. */
+const hmGuessLetters = (text) => hmLettersOf(text).filter(c => /[\p{L}\p{N}]/u.test(c));
+
+/** The same word, as the keyboard types it, with or without the spaces (and without punctuation). */
+const hmSameWord = (a, b) => hmGuessLetters(a).map(hmFold).join('') === hmGuessLetters(b).map(hmFold).join('');
 
 /**
  * One guess on one board: { g: letters guessed, miss: wrong letters and words,
@@ -300,9 +303,10 @@ const hmApply = (board, word, guess, whole) => {
   if (whole) {
     // No guess is longer than the longest word that can be written (the field says 28 too).
     const text = hmClean(String(guess || '').slice(0, 64));
-    if (!text) return '';
+    const ls = hmGuessLetters(text);
+    if (!ls.length) return '';
     // One letter typed in the word's box is that letter, not a wrong word.
-    if (hmLettersOf(text).length === 1) return hmApply(board, word, text, false);
+    if (ls.length === 1) return hmApply(board, word, ls[0], false);
     if (hmSameWord(text, word)) {
       hmLettersOf(word).forEach(c => { const k = hmFold(c); if (board.g.indexOf(k) === -1) board.g.push(k); });
       board.state = 'won';

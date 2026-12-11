@@ -495,15 +495,15 @@ room is re-read after the await (other messages may have come in). Trivia and ص
 ولا كذب deal nothing on «التالي» (the deck / the order is dealt at start), so they
 don't load it.
 
-**The pauses** (each is the reveal's own time plus time to enjoy it):
+**The pauses** (each is the reveal's own time plus time to enjoy it; shortened by the owner on 8 Oct 2026, felt slow: `AUTONEXT_*` in `RoomGames.js`):
 | game | pause | why |
 | --- | --- | --- |
-| trivia | 10 s | the staged answer takes ~3.7 s (`triviaRevealPlan`: wrong ones 0.8 s apart, the right one, the board) |
-| لو خيروك, مين أكثر واحد | 12 s | the vote's bars ~3 s (`voteRevealTimes`) |
-| فيبج | 9 s + 3.7 s + 0.9 s a lie past the first | the lies turn over 0.9 s apart, then the truth (+1.5 s) and the board (+1 s) (`fibRevealPlan`) |
-| موجة | 11 s | the shutter and the verdict ~2.3 s (`wlReveal`) |
-| زي الكل | 12 s | after the host's «احسب» (see below) |
-| صدق ولا كذب | 13 s | the lie and who was fooled, the board |
+| trivia | 8 s | the staged answer takes ~3.7 s (`triviaRevealPlan`: wrong ones 0.8 s apart, the right one, the board) |
+| لو خيروك, مين أكثر واحد | 9 s | the vote's bars ~3 s (`voteRevealTimes`) |
+| فيبج | 5.3 s + 3.7 s + 0.9 s a lie past the first | the lies turn over 0.9 s apart, then the truth (+1.5 s) and the board (+1 s) (`fibRevealPlan`) |
+| زي الكل | 9 s | after the host's «احسب» (see below) |
+| صدق ولا كذب | 10 s | the lie and who was fooled, the board |
+| دندنها | 8 s | the banner, the front row and the points (~3 s) |
 
 **The page (`JS_RoomAutoNext.html`, new, included right after `JS_Room.html`).**
 - `autoNextLobbyHtml(state, game)`: the host's switch row (host only, on a phone or a
@@ -513,7 +513,7 @@ don't load it.
   `autoNext`; its `lobbyOptions` appends the switch.
 - `autoNextSlotHtml(state)`: an empty `[data-an-slot]` put just before each result's
   «التالي» row (the phones' frames and the TV's: trivia, `renderRoundFooter` for the
-  three voting games and موجة, `tvNextFooter`, زي الكل, صدق ولا كذب). Drawn only when
+  three voting games, `tvNextFooter`, زي الكل, صدق ولا كذب). Drawn only when
   `'nextFor' in shared`, so with the switch off the markup is exactly as before.
 - `autoNextPaint()` fills every slot from `Room.state` (a 250 ms interval while a slot
   exists, and on every `Room.onChange`), rebuilding only when the key (`nextFor`,
@@ -538,7 +538,7 @@ don't load it.
 - **زي الكل counts only after the result, not the reveal.** Its reveal is where the
   host merges answers that mean the same thing - a judgement - so «احسب» stays the
   host's; the count starts on the scored result.
-- **The games with no end** (لو خيروك, مين أكثر واحد, فيبج, موجة) keep going round by
+- **The games with no end** (لو خيروك, مين أكثر واحد, فيبج) keep going round by
   round with the switch on until the host takes the room back to the hub; the count
   never starts a new game after a `gameover` (trivia, صدق ولا كذب, زي الكل).
 - **A round the rules refuse** (e.g. مين أكثر واحد with fewer than 3 left) stops the
@@ -553,7 +553,7 @@ don't load it.
   too), the host's tap then the old deadline (no double deal), stale «التالي» and
   stale pause dropped, a player refused / a stand-in allowed, pause, the last round to
   the end and never a new game, play again keeps it, a vote a leaver closed, a refused
-  round stopping the count, فيبج's pause with its lies, موجة, زي الكل's reveal left to
+  round stopping the count, فيبج's pause with its lies, زي الكل's reveal left to
   the host, صدق ولا كذب to the end, other games refuse `autoPause`.
 - `npm run test:rules`: all pass, the leak check clean.
 - `rooms-worker/test/play-all.mjs`: `autonextRobots()` (`--only=autonext`, and in the
@@ -888,5 +888,5 @@ for a family table and are open to change; each says so. Styles: section 72 at t
 
 **The lobby's options follow the setups' rules** (8 Oct 2026): the options most tables change in view, seats/sides/teams/pieces always in view, house rules under `lobbyMoreHtml('<game>-more', …)`; a switch that is off shows no explanation.
 
-**«⚙️ غيّر الإعدادات»** (the owner, 8 Oct 2026): beside every «لعبة تانية» the host sees (phone and TV), put there by `roomReconfigureAdd` (JS_RoomAutoNext.html, a MutationObserver on the room views; every game draws its own «لعبة تانية»). Room action `reconfigure` (RoomGames.js): host only, not inside برنامج السهرة; backToHub (the night banked) then chooseGame of the same game; the phone opens its options fold.
+**«⚙️ غيّر الإعدادات»** (the owner, 8 Oct 2026): beside every «لعبة تانية» the host sees (phone and TV), put there by `roomReconfigureAdd` (JS_RoomAutoNext.html; every game draws its own «لعبة تانية», as `roomAct('backToHub')` or, on eight results, `tvBackToHub()`). A MutationObserver on `#shell-main` watches only while it can matter (the host, a game on, no program, not the lobby: a TV host's «تغيير» is `roomAct('backToHub')` too, and a reconfigure there cleared the lobby's picks; the server also does nothing for it in the lobby). While it is in flight «لعبة تانية» beside it is greyed. Room action `reconfigure` (RoomGames.js): host only, not inside برنامج السهرة; backToHub (the night banked) then chooseGame of the same game; the phone opens its options fold.
 **Every frequent tap answers at once** (8 Oct 2026): a move's button presses in (disabled + pending) the moment it is tapped and is given back if the server refuses (`roomActPress`, JS_RoomImposter.html, for host buttons); a clock at 0 says «الوقت خلص» on the phone at once. A new room game does the same.

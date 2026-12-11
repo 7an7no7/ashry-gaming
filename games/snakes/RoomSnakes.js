@@ -339,7 +339,8 @@ const snakesTimeout = (room, now) => {
 const snakesPlayerLeft = (room, playerId, name) => {
   const s = room.shared;
   if (!s || !Array.isArray(s.seats) || s.seats.indexOf(playerId) === -1) return;
-  if (s.phase === 'gameover') return;
+  // After the end their name stays for the podium, the strip and the awards (it read «…» once they left).
+  if (s.phase === 'gameover') { if (name) { s.names = s.names || {}; s.names[playerId] = name; } return; }
   if (s.places.indexOf(playerId) !== -1) {
     // Home already: they keep their place - and their name, for the podium, the strip and the
     // awards, which read names from the room's players (they drew «…» once the player was gone).
@@ -355,7 +356,11 @@ const snakesPlayerLeft = (room, playerId, name) => {
   }
   // The leaver picks up a suitcase and walks off the board (29 Sep 2026): the next roll waits for it.
   snakesEvent(s, 'left', { pid: playerId, name: name || undefined, ms: SNAKES_LEAVE_MS });
+  const waitFrom = Math.max(s.readyAt || 0, Date.now());
   s.readyAt = Math.max(s.readyAt || 0, Date.now() + SNAKES_LEAVE_MS);
+  // The holder's clock stops for the walk: without this they lost that much of their turn, and a leave
+  // in the last moments let the server roll for them while the suitcase was still walking.
+  if (s.endsAt) s.endsAt += s.readyAt - waitFrom;
   snakesRemovePlayer(s, playerId);
   snakesAfter(room);
 };

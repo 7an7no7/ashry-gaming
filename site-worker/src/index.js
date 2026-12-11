@@ -79,10 +79,10 @@ function page({ lang, title, desc, image, alt, url, target, site, code, cta }) {
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${d}">
 <meta name="twitter:image" content="${i}">
-<meta name="theme-color" content="#4c1d95">
+<meta name="theme-color" content="#0F1B2D">
 <meta http-equiv="refresh" content="0;url=${g}">
 <script>location.replace(${JSON.stringify(target)});</script>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#2e1065;color:#fff;font:600 18px system-ui,sans-serif;padding:16px;box-sizing:border-box}a{color:#fbbf24}main{display:grid;justify-items:center;gap:16px;text-align:center;max-width:28rem}.c{margin:0;font:800 64px/1 system-ui,sans-serif;letter-spacing:.12em}.b{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 28px;border-radius:14px;background:#fbbf24;color:#2e1065;font-weight:800;font-size:20px;text-decoration:none}.t{margin:0;color:rgba(255,255,255,.8);font-size:16px}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0F1B2D;color:#fff;font:600 18px system-ui,sans-serif;padding:16px;box-sizing:border-box}a{color:#F58A4E}main{display:grid;justify-items:center;gap:16px;text-align:center;max-width:28rem}.c{margin:0;font:800 64px/1 system-ui,sans-serif;letter-spacing:.12em}.b{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 28px;border-radius:14px;background:#F0641E;color:#fff;font-weight:800;font-size:20px;text-decoration:none}.t{margin:0;color:rgba(255,255,255,.8);font-size:16px}</style>
 </head>
 <body>${body}</body>
 </html>`;

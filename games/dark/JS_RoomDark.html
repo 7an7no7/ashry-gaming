@@ -791,7 +791,9 @@ function dkFrame(ts) {
   // Moving traps and another guide's lens still gliding count too: only a still map rests (the owner,
   // 8 Oct 2026: they went choppy on a phone left alone 10 s).
   const dynMap = s.phase === 'play' && ((dkMapOf(st) || {}).dyn || []).length > 0;
-  const lensGlide = Object.keys(dk.lens).some(id => { const l = dk.lens[id]; return !!l && (Math.abs(l.x - l.sx) > 0.02 || Math.abs(l.y - l.sy) > 0.02); });
+  // Only the lenses dkLenses still eases (the guides now, and never on the mover's phone): one left
+  // mid-glide by a guide who walked or left is never eased again, and kept the phone at 30 fps.
+  const lensGlide = role !== 'mover' && (s.guides || []).some(id => { const l = dk.lens[id]; return !!l && (Math.abs(l.x - l.sx) > 0.02 || Math.abs(l.y - l.sy) > 0.02); });
   const moving = s.phase !== 'play' || dynMap || lensGlide || (s.vel && (s.vel[0] || s.vel[1])) || dk.stick.on || Date.now() - dk.touchAt < 1500 || Date.now() - dk.pulseAt < 1500 || Date.now() - dk.bumpAt < 800;
   const resting = role !== 'screen' && Date.now() - dk.touchAt > DK_REST_AFTER && !moving;
   const gap = resting ? 166 : 33;
@@ -1172,10 +1174,13 @@ function dkTvSet(v) {
 }
 const dkTvWant = () => (typeof threeCanDraw === 'function' && threeCanDraw() && dkTvOpts().view !== '2d' ? '3d' : '2d');
 
+/** This screen joined mid-game: the server shows it the map from the next level (the owner's D4), so it says why. */
+const dkTvLate = (state) => !!((state.screens || []).find(x => x.id === Room.me) || {}).late;
+
 TV_GAMES.darkroom = {
   sig(state) {
     const s = state.shared || {};
-    return ['dk', roomDealKey(state), s.phase === 'gameover', s.level, s.moverId, s.story, (s.guides || []).join(','), state.youAreHost, appState.lang,
+    return ['dk', roomDealKey(state), s.phase === 'gameover', s.level, s.moverId, s.story, (s.guides || []).join(','), state.youAreHost, appState.lang, dkTvLate(state),
       s.phase === 'play' ? s.run : '', s.phase === 'gameover' ? s.cleared + '|' + s.best : ''].join('|');
   },
   frame(state) {
@@ -1199,7 +1204,7 @@ TV_GAMES.darkroom = {
               <button type="button" data-dk-view="3d" class="${want === '3d' ? 'is-active' : ''}" onclick="dkTvSet('3d')">3D</button>
               <button type="button" data-dk-view="2d" class="${want === '2d' ? 'is-active' : ''}" onclick="dkTvSet('2d')">2D</button></div>` : ''}
             <div class="dk-chips dk-chips--tv">${chips}</div>
-            <span class="dk-tvnote">${escapeHTML(dkT('dk_tv_note'))}</span>
+            <span class="dk-tvnote">${escapeHTML(dkT(dkTvLate(state) ? 'dk_tv_late' : 'dk_tv_note'))}</span>
             ${s.phase === 'play' ? roomMoveOnHtml(state, tvBtn(dkT('dk_pass'), `roomAct('passMover', { run: ${s.run} })`, 'ghost')) : ''}
           </div>
         </div>

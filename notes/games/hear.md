@@ -97,8 +97,10 @@ named `hear` / `HEAR_`, the page's code `hr` / `HR_`, the stylesheet section
   host closes it, or after 45 s; the result waits for the host's «الدور اللي
   بعده».
 - **Leaving**: a describer gone before «يلا» passes the round on; gone while
-  drawing, the pages go to the grading as they are (and the describer scores
-  nothing); a drawer gone takes their page; a voter's ballot goes with them;
+  drawing, the phones get the collect moment to hand in their last lines,
+  then the pages go to the grading (and the describer scores nothing; the
+  audit of 11 Dec 2026: a page whose pen hadn't rested 900 ms was graded
+  half drawn); a drawer gone takes their page; a voter's ballot goes with them;
   fewer than three to start a round ends the game. A latecomer watches
   (`lateJoin`) and plays the next game.
 - **The drawer's page is sent while the pencil rests** (`ink`, 0.9 s after

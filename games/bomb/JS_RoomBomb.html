@@ -139,7 +139,7 @@ function bombRoomCardHtml(s, t, o) {
       <div class="bomb-card bomb-card--boom ${boom ? 'is-exploding' : ''}" id="bomb-card" style="--bm-late: ${boom ? -boom.late : 0}ms">
         <div class="bomb-boom" aria-hidden="true" ${boom ? `data-reveal-ms="${Math.max(0, BOMB_BOOM_MS - boom.late)}"` : ''}>${bombBoomSvg({ size: opt.size === 'small' ? 'small' : 'big', late: boom ? boom.late : 0, settled: !boom })}</div>
         <div class="bomb-card__title">${escapeHTML(t.bomb_boom || '')}</div>
-        <div class="bomb-card__sub">${escapeHTML(s.loserName ? (t.bomb_room_loser || '').replace('{name}', s.loserName) : (t.bomb_boom_hint || ''))}</div>
+        <div class="bomb-card__sub">${escapeHTML(s.loserName ? (t.bomb_room_loser || '').replace('{name}', s.loserName) : (s.alone ? (t.bomb_room_alone || '') : (t.bomb_boom_hint || '')))}</div>
         <div class="bomb-card__prompt-small">${escapeHTML(kindLabel)}: <b>${escapeHTML(s.prompt || '')}</b></div>
       </div>`;
   }

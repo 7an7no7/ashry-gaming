@@ -1747,6 +1747,13 @@ function golfAutoShot(h, at, t0) {
   };
   play(tries.concat(aims(d0 - 0.5)));
   if (!isFinite(left)) play(aims(d0 + 3, true));
+  // Still no way on (a sliding shutter in every gentle line, moez): a firmer putt round the compass,
+  // off a rail if need be, or the ball rocks between two spots putt after putt until it is picked up.
+  if (isFinite(left) && !(left < d0 - 0.3)) {
+    const round = [];
+    for (const pw of [250, 400, 550]) for (let a = 0; a < 24; a++) round.push({ dx: Math.round(Math.cos(a * Math.PI / 12) * 1000), dy: Math.round(Math.sin(a * Math.PI / 12) * 1000), power: pw, t0: when });
+    play(round);
+  }
   return isFinite(left) ? pick : compass(pick);
 }
 

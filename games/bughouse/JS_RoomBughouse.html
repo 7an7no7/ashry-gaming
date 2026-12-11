@@ -699,7 +699,7 @@ function bhRender(state, still) {
   if (s.phase === 'over' && s.result) {
     const inRoom = (state.players || []).some(p => p.id === Room.me);
     extra.push(`<div class="card card--tight bh-over"><p class="bh-over__line">${escapeHTML(bhResultLine(state))}</p>
-      ${inRoom ? `<button type="button" class="btn btn--primary" onclick="bhPlayAgain()">🔁 ${escapeHTML(chT('bh_again'))}</button>` : ''}</div>`);
+      ${inRoom && !roomProgHeld('bhPlayAgain()', state) ? `<button type="button" class="btn btn--primary" onclick="bhPlayAgain()">🔁 ${escapeHTML(chT('bh_again'))}</button>` : ''}</div>`);
     extra.push(renderScoreboard(s.board));
     extra.push(roomShareBtnHtml(state, s.board));
   }

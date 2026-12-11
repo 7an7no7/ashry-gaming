@@ -67,13 +67,18 @@ const hesbaHasWork = (s) => s.n > 1 || (s.b && s.b.steps.length > 0);
 /** Starts a run (or today's daily). */
 function startHesba(daily, sure) {
   if (!sure && soloConfirmNew('hesba', hesbaHasWork, () => startHesba(daily, true))) return;
-  if (daily && soloDailyResume('hesba')) return;
   const s = hesbaState();
-  // A run between two puzzles has a score to lose too (soloConfirmNew asks only mid-puzzle).
-  if (!sure && !daily && s.phase === 'between' && s.score > 0) {
-    showConfirmModal(hxT().solo_new_confirm || '', () => startHesba(false, true), { yes: 'cf_restart', tone: 'danger', icon: '🔄' });
+  // A run between two puzzles has a score to lose too (soloConfirmNew asks only mid-puzzle) -
+  // the daily's door and the archive's included: they used to wipe it without a word. Asked
+  // before the daily is resumed, which would put the kept daily over the run. "Yes" from the
+  // archive opens that day again (as soloConfirmNew does), never today's daily.
+  if (!sure && !soloArchiveSure && s.phase === 'between' && s.score > 0 && !s.single) {
+    const archive = soloArchiveDay;
+    const yes = archive && typeof playArchive === 'function' ? () => playArchive('hesba', archive, true) : () => startHesba(daily, true);
+    showConfirmModal(hxT().solo_new_confirm || '', yes, { yes: 'cf_restart', tone: 'danger', icon: '🔄' });
     return;
   }
+  if (daily && soloDailyResume('hesba')) return;
   soloDailySetAside('hesba');
   soloNewGame('hesba');
   const level = daily ? 'hard' : s.level;
@@ -177,9 +182,9 @@ function hesbaTapTile(k) {
   const pool = hxPool(s.b);
   const fromVal = s.b.slots[k] === null ? 0 : pool[s.b.slots[k]];
   const r = hxTap(s.b, k);
-  if (r === 'bad') {
+  if (r === 'bad' || r === 'big') {
     haptic('error');
-    showToast(hxT().hesba_bad_step || '', 'error');
+    showToast((r === 'big' ? hxT().hesba_too_big : hxT().hesba_bad_step) || '', 'error');
     hxShake(stage && stage.querySelector(`.hxa-tile[data-slot="${k}"]`));
     return;
   }

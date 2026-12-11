@@ -101,7 +101,8 @@ and `rooms/JS_RoomTv.html`; neither had a notes file of its own.
   ۰-۹ read as 0-9, `fibbageDigits`), or what `guessVerdict` calls right (the same stem,
   one letter off in a long word, a measure word: راس for راسه, كوب شاي for شاي), after
   dropping the question's own words from the lie («168 حرف» for «فيه ___ حرف» is 168). A
-  number is its digits: «31 ألف» against «30 ألف» and 1931 against 1930 stay fair lies.
+  number is its digits: «31 ألف» against «30 ألف» and 1931 against 1930 stay fair lies; a
+  number written as a word is its digits too (ثلاثة, three: `FIB_NUMBER_WORDS`), so «3» for ثلاثة is refused.
 - **591 كذبة وصدقة: «متأكد ✌️».** Always there (the owner): a voter who is sure gets
   2000 for the truth instead of 1000, and a lie picked costs them 500 (the lie's writer
   still gets their 500); a score can go below 0 (chosen: the simplest, and it is what the
@@ -178,3 +179,4 @@ the choices coming down).
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec): فيبج reads a number written as a word as its digits (`FIB_NUMBER_WORDS`, `fibbageNumberWord`), so «3» or «٣» for ثلاثة / three is the truth and refused, not a second truth on the ballot; two emoji-only lies no longer clash with each other (`fibbageClashKey`: a text that folds to nothing is compared as itself). كلمة واحدة in rooms refuses an empty guess («اكتب تخمينك»: it used to lock a blank guess and reveal the word), and emoji-only clues are compared as themselves, so «🐶» and «🍕» are not removed as duplicates. A stand-in's «التالي» (the host away) in فيبج, لو خيروك and مين أكتر واحد deals in the table's language, not the stand-in's own (`roomDealLangOf`, in RoomFakeArtist.js); the host's own tap still says it.

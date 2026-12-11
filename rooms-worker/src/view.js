@@ -32,8 +32,12 @@ const withFace = (p, view) => {
 export const roomView = (room, pid, online, extra) => {
   const screens = room.screens || [];
   const isScreen = screens.some((s) => s.id === pid);
-  // A screen that joined during this deal (room.js join) waits for the next one for its slice.
-  const late = screens.some((s) => s.id === pid && s.late && s.late === String((room.shared || {}).dealId || '-'));
+  // A screen that joined during this deal (room.js join) waits for the next one for its slice
+  // (or the game's next level or safe: roomScreensCatchUp). Its stamp is kept after that deal, so
+  // it counts only while it names the deal being played.
+  const dealNow = String((room.shared || {}).dealId || '-');
+  const isLate = (s) => !!(s && s.late && s.late === dealNow);
+  const late = screens.some((s) => s.id === pid && isLate(s));
   return {
     code: room.code,
     version: room.version,
@@ -56,7 +60,8 @@ export const roomView = (room, pid, online, extra) => {
     // whose seat, the name, since when - never the asking phone's token or the seat's new key.
     claims: roomClaimsView(room, Date.now()),
     // Big screens showing the room. Not players: dealt nothing, counted nowhere.
-    screens: screens.map((s) => ({ id: s.id, online: online.has(s.id) })),
+    // `late`: this screen came in mid-game and gets its slice from the next deal (its TV frame says why it is empty).
+    screens: screens.map((s) => ({ id: s.id, online: online.has(s.id), late: isLate(s) })),
     youAreScreen: isScreen,
     shared: room.shared || {},
     // The leaderboard of the night: room-level like the chat, so it survives

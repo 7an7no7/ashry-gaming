@@ -28,6 +28,8 @@ gameText({
       bomb_room_with: "القنبلة عند {name}",
       bomb_room_fix: "مش هو؟ صحّح",
       bomb_room_loser: "💥 كانت في إيد {name}",
+      // A leave left one in the round (RoomGames.js, PC3): it ends with no strike.
+      bomb_room_alone: "فضل واحد بس، فالجولة خلصت من غير ما حد ياخد ضربة",
       bomb_replay: "الإعادة",
       bomb_room_strikes: "الضربات (الأقل أحسن)",
       bomb_room_who: "مين كانت في إيده؟",
@@ -63,6 +65,7 @@ gameText({
       bomb_room_with: "{name} has the bomb",
       bomb_room_fix: "Not them? Correct it",
       bomb_room_loser: "💥 {name} was holding it",
+      bomb_room_alone: "Only one player left, so the round ended with no strike",
       bomb_replay: "Replay",
       bomb_room_strikes: "Strikes (fewer is better)",
       bomb_room_who: "Who was holding it?",

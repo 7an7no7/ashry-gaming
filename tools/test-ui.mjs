@@ -421,6 +421,46 @@ if (ONLY.includes('rooms')) {
     domino: () => ev(phones[4], `(async () => { try { await Room.act('becomeScreen', {}); } catch (e) {} return 1; })()`)
   };
   const AFTER = { domino: () => ev(phones[4], `(async () => { try { await Room.act('becomePlayer', {}); } catch (e) {} return 1; })()`) };
+  // A move after the deal, to see the TV redraw (GEMINI.md *Traps*: a screen's signature must include
+  // everything its frame decides; شبكة الحروف's sig without the word counts passed every suite, audit of
+  // 11 Dec 2026). Each returns '' once a move went through. Only these games for now: a check for every
+  // room game needs a move for each.
+  const moverOf = async () => {
+    for (const p of phones) if (await ev(p, `(() => { const s = (Room.state || {}).shared || {}; return !!s.seats && s.phase === 'play' && s.seats[s.turn] === Room.me; })()`)) return p;
+    return null;
+  };
+  const duelMove = (payload) => async () => {
+    const p = await moverOf();
+    if (!p) return 'nobody to move';
+    return ev(p, `(async () => { const s = Room.state.shared; try { await Room.act('move', Object.assign(${payload}, { move: s.moves })); } catch (e) { return 'move: ' + e.message; } return ''; })()`);
+  };
+  const TV_MOVES = {
+    boggle: () => ev(phones[1], `(async () => {
+      const s = Room.state.shared, n = s.size;
+      if (s.phase !== 'play') return 'phase ' + s.phase;
+      // Three touching squares make a word the server keeps (listed, or kept for the vote).
+      for (const path of [[0, 1, 2], [0, n, 2 * n], [0, n + 1, 2 * n + 2], [1, 2, 3], [n, n + 1, n + 2]]) {
+        try { await Room.act('word', { round: s.round, path }); } catch (e) { return 'word: ' + e.message; }
+        if (((Room.state.shared || {}).counts || {})[Room.me]) return '';
+      }
+      return 'no word kept'; })()`),
+    connect4: duelMove(`{ col: 3 }`),
+    dots: duelMove(`{ edge: 0 }`),
+    xo: duelMove(`{ cell: 4 }`)
+  };
+  // The TV's own frame of the state before the move and after it, side by side (motion's play-once
+  // keys held still): if they differ, the frame on the screen must have been rebuilt.
+  const TV_BEFORE = `(() => { const el = document.getElementById('view-room-tv'); window.__tvB = { st: structuredClone(Room.state), sig: el && el.dataset.sig }; return !!el; })()`;
+  const TV_AFTER = `(() => {
+    const el = document.getElementById('view-room-tv'), b = window.__tvB, g = Room.state && TV_GAMES[Room.state.game];
+    if (!el || !b || !g) return 'no TV frame';
+    const t = TRANSLATIONS[appState.lang] || {};
+    const mf = motionFirst;
+    motionFirst = () => false;
+    let before, after;
+    try { before = g.frame(b.st, t); after = g.frame(Room.state, t); } catch (e) { return 'frame threw: ' + e.message; } finally { motionFirst = mf; }
+    if (before === after) return 'the move changed nothing the TV draws';
+    return el.dataset.sig !== b.sig ? '' : 'the TV kept its old frame (its sig leaves out what the move changed)'; })()`;
   for (const game of games) {
     const chose = await ev(host, `(async () => { try { await Room.act('chooseGame', { game: ${JSON.stringify(game)} }); return 'ok'; } catch (e) { return 'choose: ' + e.message; } })()`);
     if (PREP[game]) await PREP[game]();
@@ -442,6 +482,14 @@ if (ONLY.includes('rooms')) {
     const errs = all.flatMap((p) => takeErrors(p).map((e) => p.name + ': ' + e));
     check(started === 'ok' && !bad.length && !errs.length, `${game}: dealt, and every phone and the TV laid out without errors`,
       [started !== 'ok' ? started : '', ...bad, ...new Set(errs)].filter(Boolean).join('\n      '));
+    if (started === 'ok' && TV_MOVES[game]) {
+      await ev(tv, TV_BEFORE);
+      const moved = await TV_MOVES[game]();
+      await wait(1200);
+      const redrawn = moved ? 'no move: ' + moved : await ev(tv, TV_AFTER);
+      const moveErrs = all.flatMap((p) => takeErrors(p).map((e) => p.name + ': ' + e));
+      check(!redrawn && !moveErrs.length, `${game}: a move redraws the TV, without errors`, [redrawn, ...new Set(moveErrs)].filter(Boolean).join('\n      '));
+    }
     await ev(host, `(async () => { try { await Room.act('backToHub', {}); } catch (e) {} return 1; })()`);
     if (AFTER[game]) await AFTER[game]();
     await wait(400);

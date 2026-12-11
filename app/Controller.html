@@ -67,7 +67,9 @@
          plays while the page's scripts load (a <g>'s transform waits for them). The mark starts
          177 units right of its place (the box's middle less the mark's: 158% of its 112), so it
          builds centred. */
-      #app-loader .intro__lockup { position: relative; width: min(80vw, max(420px, 50vmin)); aspect-ratio: 466 / 136; flex: none; }
+      /* The height worked out from the width, not aspect-ratio: Safari 14 (iOS 14.5-14.8, which
+         the gate lets in) has no aspect-ratio, and the lockup drew with no height there. */
+      #app-loader .intro__lockup { position: relative; width: min(80vw, max(420px, 50vmin)); height: calc(min(80vw, max(420px, 50vmin)) * 136 / 466); flex: none; }
       .intro__lockup svg { position: absolute; top: 0; height: 100%; overflow: visible; }
       .intro__mk { left: 0; width: 24.034%; }
       .intro__nm { left: 27.468%; width: 72.532%; }
@@ -84,6 +86,9 @@
       #app-loader.has-scene .loader-room { display: none; }
       #app-loader.is-flying .intro__mk { visibility: hidden; }
       #app-loader.is-flying .intro__nm, #app-loader.is-flying .loader-title, #app-loader.is-flying .loader-room { animation: intro-fade 260ms ease-out forwards; }
+      /* intro-fade sets only opacity, so without this «Gaming» fell back to its own
+         translateX(-7.1%) and jumped sideways as the flight began. */
+      #app-loader.is-flying .intro__nm { transform: none; }
       #app-loader.is-flying .intro__ground { opacity: 0; transition: opacity 560ms ease-out 240ms; }
       @keyframes intro-draw { to { stroke-dashoffset: 0; } }
       @keyframes intro-bar { to { transform: scaleX(1); } }
@@ -98,7 +103,14 @@
       #app-loader.is-flying .intro__season { animation: intro-fade 260ms ease-out forwards; }
       .intro__pend { position: absolute; top: -216px; right: calc(-1 * var(--hw, 150px) + 4px); width: 44px; padding-top: 120px; transform-origin: 50% 0; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); animation: intro-pend 2.4s ease-in-out 250ms both; }
       .is-ltr .intro__pend { right: auto; left: calc(-1 * var(--hw, 150px) + 4px); }
-      .intro__pend::before { content: ''; position: absolute; left: 21px; top: 0; width: 2px; height: 122px; background: linear-gradient(rgba(167, 139, 250, 0), #a78bfa); }
+      /* On a short screen (a phone on its side, with the slow-load scene too) there is no room
+         above the lockup: the lantern hangs beside it instead, lower, so it stays on screen. */
+      @media (max-height: 420px) {
+        .intro__pend { top: -140px; right: calc(-1 * var(--hw, 150px) - 52px); }
+        .is-ltr .intro__pend { right: auto; left: calc(-1 * var(--hw, 150px) - 52px); }
+      }
+      /* The string in the brand's orange (the violet tile it matched is retired). */
+      .intro__pend::before { content: ''; position: absolute; left: 21px; top: 0; width: 2px; height: 122px; background: linear-gradient(rgba(245, 138, 78, 0), #F58A4E); }
       .intro__pend svg { display: block; width: 44px; height: 88px; overflow: visible; }
       .intro__season i { position: absolute; left: 0; top: 0; border-radius: 50%; background: #F58A4E; box-shadow: 0 0 8px rgba(245, 138, 78, 0.6); opacity: var(--o); transform: translate(var(--x), var(--y)); animation: intro-dot 900ms cubic-bezier(0.2, 1.2, 0.4, 1) both; }
       @keyframes intro-pend { 0% { opacity: 0; transform: translateY(-150px); } 22% { opacity: 1; transform: none; } 38% { transform: rotate(-12deg); } 54% { transform: rotate(7deg); } 70% { transform: rotate(-3.5deg); } 86% { transform: rotate(1.5deg); } 100% { transform: none; } }
@@ -169,7 +181,12 @@
         try {
           var saved = JSON.parse(localStorage.getItem('gameTrackerState_v1') || 'null');
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved ? saved.isDarkMode : prefersDark) document.body.classList.add('dark');
+          if (saved ? saved.isDarkMode : prefersDark) {
+            document.body.classList.add('dark');
+            // The bar over the dark opening dark too (syncThemeColor takes over later).
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute('content', '#0f172a');
+          }
           // Settings → الحركة (ashryMotion): مقفولة stills the opening, شغّالة plays it on a
           // device set to reduce motion (applyMotionPref does the same for the app, later).
           var motion = localStorage.getItem('ashryMotion');
@@ -4193,7 +4210,7 @@
                         <span class="switch__track" aria-hidden="true"></span>
                     </span>
                 </label>
-                <p id="whoami-shuffle-desc" class="field__hint">
+                <p id="whoami-shuffle-desc" class="field__hint hint--both">
                     ✅ <b>مفعل:</b> يتم توزيع الكلمات عشوائياً.<br>
                     ⬜ <b>غير مفعل:</b> تحتفظ بكلمتك (يبدأ الوقت فوراً).
                 </p>

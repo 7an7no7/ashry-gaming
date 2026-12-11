@@ -30,7 +30,8 @@ const wit = {
   local: null,          // the artist's own sketch while drawing: { key, face, n, cat }
   seen: new Set(),      // play-once keys for sounds
   sketchN: {},          // the sketch number each screen last drew, for its little pop
-  tick: -1
+  tick: -1,
+  zero: null            // the timer that paints time-up at the clock's exact end
 };
 
 /* --- small helpers ------------------------------------------------------------ */
@@ -766,6 +767,9 @@ function witReady(btn) {
 
 /* --- the vote ---------------------------------------------------------------------- */
 function witMine(state) {
+  // At the reveal the server's picks say what counted: a vote that never reached it (refused, or after the grace) isn't shown as mine (BW3).
+  const s = (state && state.shared) || {};
+  if (s.picks && (s.phase === 'reveal' || s.phase === 'gameover') && !(s.picks[Room.me] >= 0)) return null;
   try { const v = JSON.parse(sessionStorage.getItem('witVote') || 'null'); return v && v.key === witRoundKey(state) ? v.i : null; } catch (e) { return null; }
 }
 function witVote(i) {
@@ -779,7 +783,12 @@ function witVote(i) {
     const line = el.querySelector('[data-wit-mine]');
     if (line) line.textContent = witT('wit_vote_mine', { n: i + 1 });
   }
-  roomAct('vote', { option: 's' + (i + 1), round: st.shared.round });
+  roomAct('vote', { option: 's' + (i + 1), round: st.shared.round }).then(ok => {
+    if (ok) return;
+    // Refused (a lost socket, a timeout): the pick wasn't counted, so the lineup is given back.
+    try { sessionStorage.removeItem('witVote'); } catch (e) {}
+    if (Room.state && Room.state.game === 'witness') routeRoomState(Room.state);
+  });
 }
 
 /** No one left to be the witness after this round: the next tap ends the game. */
@@ -1017,6 +1026,7 @@ function witAfter(state, el) {
   // The clocks and the ring, painted in place.
   if (wit.timer) clearInterval(wit.timer);
   wit.timer = null;
+  clearTimeout(wit.zero);
   const paint = () => {
     const st = Room.state;
     if (!st || st.game !== 'witness') { witStop(); return; }
@@ -1049,10 +1059,19 @@ function witAfter(state, el) {
       }
       const arc = r.querySelector('.wit-ring__arc');
       if (arc) arc.style.strokeDashoffset = String(100 - Math.min(100, (ms / total) * 100));
+      // The ring at 0: the face turns over now, not when the server's 'draw' arrives after its grace (BW6).
+      if (ms <= 0 && (st.shared || {}).phase === 'look') el.querySelectorAll('.wit-polar').forEach(p => p.classList.add('is-back'));
     });
   };
   paint();
-  if (s.phase === 'look' || s.phase === 'draw' || s.phase === 'vote') wit.timer = setInterval(paint, s.phase === 'look' ? 100 : 250);
+  if (s.phase === 'look' || s.phase === 'draw' || s.phase === 'vote') {
+    wit.timer = setInterval(paint, s.phase === 'look' ? 100 : 250);
+    // Time's up exactly at the clock's end, not at the interval's next step (D1).
+    const now = witServerNow();
+    const ends = Array.from(el.querySelectorAll('[data-wit-clock], [data-wit-ring]'))
+      .map(n => Number(n.dataset.witClock || n.dataset.witRing)).filter(t => t > now);
+    if (ends.length) wit.zero = setTimeout(paint, Math.min(...ends) - now + 1);
+  }
 }
 
 function witPop(el) {
@@ -1062,6 +1081,7 @@ function witPop(el) {
 
 function witStop() {
   if (wit.timer) clearInterval(wit.timer);
+  clearTimeout(wit.zero);
   wit.timer = null;
   wit.tick = -1;
 }

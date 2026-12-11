@@ -354,6 +354,15 @@ function hintSudoku() {
   sudokuPushUndo(i);
   sudokuSetCell(i, s.solution[i]);
   s.notes[i] = 0;
+  // As a typed right number does: the hinted number leaves its row's, column's and box's pencil marks,
+  // kept on this move's undo step so undo puts them back.
+  const n = Number(s.solution[i]), step = s.undo[s.undo.length - 1];
+  for (let k = 0; k < 81; k++) {
+    if (k !== i && (Math.floor(k / 9) === Math.floor(i / 9) || k % 9 === i % 9 || SUDOKU_BOX[k] === SUDOKU_BOX[i]) && (s.notes[k] & (1 << n))) {
+      if (step) (step.peers = step.peers || {})[k] = s.notes[k];
+      s.notes[k] &= ~(1 << n);
+    }
+  }
   s.hints++;
   s.sel = i;
   saveToLocal();

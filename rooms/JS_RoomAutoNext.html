@@ -157,28 +157,50 @@ function roomReconfigureTap(btn) {
   const st = Room.state;
   if (!st || !st.game) return;
   if (typeof lobbyOptsOpen === 'object') lobbyOptsOpen[st.game] = true;
-  if (typeof roomActPress === 'function') roomActPress(btn, 'reconfigure', {}); else roomAct('reconfigure', {});
+  // «لعبة تانية» beside it is greyed while this is in flight (both sent, one undid the other);
+  // a refusal gives it back.
+  const prev = btn.previousElementSibling;
+  if (prev) prev.disabled = true;
+  const sent = typeof roomActPress === 'function' ? roomActPress(btn, 'reconfigure', {}) : roomAct('reconfigure', {});
+  Promise.resolve(sent).then(ok => { if (!ok && prev && prev.isConnected) prev.disabled = false; });
 }
 function roomReconfigureAdd() {
   const st = typeof Room !== 'undefined' ? Room.state : null;
-  if (!st || !st.game || !st.youAreHost || st.program) return;
+  // Never in the lobby: a TV host's «تغيير» is roomAct('backToHub') too, and a reconfigure
+  // there cleared the lobby's picks (أونو's teams, the seats).
+  if (!st || !st.game || !st.youAreHost || st.program || st.phase === 'lobby') return;
   const t = TRANSLATIONS[appState.lang] || {};
-  document.querySelectorAll('[id^="view-room-"]:not(.hidden) button[onclick*="backToHub"]').forEach(b => {
-    if (!/roomAct\(\s*'backToHub'/.test(b.getAttribute('onclick') || '')) return;
+  // «ackToHub»: roomAct('backToHub') and the eight results whose «لعبة تانية» is tvBackToHub();
+  // never the TV bar's 🏠 icon.
+  document.querySelectorAll('[id^="view-room-"]:not(.hidden) button:not(.tv-icon)[onclick*="ackToHub"]').forEach(b => {
+    if (!/roomAct\(\s*'backToHub'|tvBackToHub\(\)/.test(b.getAttribute('onclick') || '')) return;
+    if (b.dataset.reconf) return;
+    // الجرس's live host bar is play, not a result, and its row of three small buttons had no room
+    // for a fourth: the label was cut off at 375 px (12 Dec 2026).
+    if (b.closest('.bz-bar')) return;
     const next = b.nextElementSibling;
     if (next && next.dataset && next.dataset.reconf) return;
     const n = b.cloneNode(false);
     n.removeAttribute('id');
+    n.disabled = false;
     n.dataset.reconf = '1';
     n.setAttribute('onclick', 'roomReconfigureTap(this)');
     n.textContent = t.room_reconfigure || '';
     b.after(n);
   });
 }
+/* Watched only while it can matter (the host, a game on, no program): the views are all in
+   <main id="shell-main">. It used to watch the whole document on every phone all evening. */
 let roomReconfigureQueued = false;
-if (typeof MutationObserver === 'function') new MutationObserver(() => {
+const roomReconfigureMo = typeof MutationObserver === 'function' ? new MutationObserver(() => {
   if (roomReconfigureQueued) return;
   roomReconfigureQueued = true;
   requestAnimationFrame(() => { roomReconfigureQueued = false; roomReconfigureAdd(); });
-}).observe(document.documentElement, { childList: true, subtree: true });
+}) : null;
+if (roomReconfigureMo && typeof Room !== 'undefined' && Room.onChange) Room.onChange((st) => {
+  roomReconfigureMo.disconnect();
+  if (!st || !st.game || !st.youAreHost || st.program || st.phase === 'lobby') return;
+  roomReconfigureMo.observe(document.getElementById('shell-main') || document.body, { childList: true, subtree: true });
+  roomReconfigureAdd();
+});
 </script>

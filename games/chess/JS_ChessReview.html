@@ -688,12 +688,12 @@ function chReviewPaint(fresh, justDone) {
   // The note on the move at this step.
   let note = '';
   if (k < 0) note = `<p class="field__hint">${escapeHTML(chT('ch_rv_start'))}</p>`;
-  else if (!verdict) note = `<div class="ch-comment"><span class="ch-comment__head"><b dir="ltr">${Math.floor(k / 2) + 1}${k % 2 ? '…' : '.'} ${escapeHTML(chFigurine(rv.sans[k]))}</b></span></div>`;
+  else if (!verdict) note = `<div class="ch-comment"><span class="ch-comment__head"><b dir="ltr">${chMoveNoText(rec.start, k)} ${escapeHTML(chFigurine(rv.sans[k]))}</b></span></div>`;
   else {
     const why = chReasonsLine(verdict.reasons, 2);
     const worse = verdict.cls !== 'best' && verdict.cls !== 'brilliant' && verdict.cls !== 'book';
     note = `<div class="ch-comment ch-comment--${verdict.cls}">
-        <span class="ch-comment__head"><b dir="ltr">${Math.floor(k / 2) + 1}${k % 2 ? '…' : '.'} ${escapeHTML(chFigurine(rv.sans[k]))}</b> ${chClassDot(verdict.cls)} ${escapeHTML(chT('ch_cls_' + verdict.cls))}</span>
+        <span class="ch-comment__head"><b dir="ltr">${chMoveNoText(rec.start, k)} ${escapeHTML(chFigurine(rv.sans[k]))}</b> ${chClassDot(verdict.cls)} ${escapeHTML(chT('ch_cls_' + verdict.cls))}</span>
         ${why ? `<span class="ch-comment__why">${escapeHTML(why)}</span>` : ''}
         ${worse && verdict.best ? `<span class="ch-comment__better">${escapeHTML(chT('ch_better'))} <b dir="ltr">${escapeHTML(chFigurine(verdict.best.san))}</b></span>` : ''}
         ${worse && verdict.best ? `<span class="ch-comment__btns">
@@ -719,7 +719,7 @@ function chReviewPaint(fresh, justDone) {
   if (res) {
     if (res.key.length) {
       body += `<div class="ch-keys"><p class="field__label">⚡ ${escapeHTML(chT('ch_rv_keys'))}</p><div class="chip-set">${res.key.map(x =>
-        `<button type="button" class="chip ch-key ch-key--${x.kind} ${chRv.ply === x.i + 1 ? 'is-active' : ''}" onclick="chReviewGo(${x.i + 1})">${escapeHTML(chT('ch_key_' + x.kind))} · <b dir="ltr">${Math.floor(x.i / 2) + 1}${x.i % 2 ? '…' : '.'} ${escapeHTML(chFigurine(rv.sans[x.i]))}</b></button>`).join('')}</div></div>`;
+        `<button type="button" class="chip ch-key ch-key--${x.kind} ${chRv.ply === x.i + 1 ? 'is-active' : ''}" onclick="chReviewGo(${x.i + 1})">${escapeHTML(chT('ch_key_' + x.kind))} · <b dir="ltr">${chMoveNoText(rec.start, x.i)} ${escapeHTML(chFigurine(rv.sans[x.i]))}</b></button>`).join('')}</div></div>`;
     }
     body += chGraphHtml(res.graph, chRv.ply, res.moves);
     const kinds = ['book', 'brilliant', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];

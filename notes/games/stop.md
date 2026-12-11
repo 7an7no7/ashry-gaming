@@ -16,7 +16,8 @@ phone that finished early cannot show its sheet. Scoring is by comparison
 the definite article are folded before comparing, and an answer must start
 with the letter; in a round on ا itself a bare "ال…" is kept, because ألمانيا
 typed without its hamza is indistinguishable from an article, and only
-"ال" + a hamza letter is stripped there): 10 for an
+"ال" + a hamza letter is stripped there; duplicates are then counted on the
+word without a leading ال, so الأردن and الاردن are one shared answer): 10 for an
 answer nobody else had, 5 for a shared one, 0 for a blank or a wrong initial.
 The table is `shared.results` (its last column «المجموع» / "Total", pinned to
 the far edge like the names to the near one, `.stop-td--total`, the same on one
@@ -170,3 +171,4 @@ back filled and a round closing sends them (the audit of 6 Oct 2026).
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec): rooms on the letter ا count duplicates on the word without a leading ال, so الأردن and الاردن (الإمارات / الامارات) are one shared answer, 5 + 5, not 10 + 10 (the fold keeps a bare ال on ا for the initial only). The final board's confetti plays once per game, not again on a host handover or a language change (`motionFirst('stop-over|…')`). One phone: «خلص» after the last round, when the result was closed with the phone's back or a reload, opens the result again (it did nothing).

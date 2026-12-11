@@ -1836,6 +1836,8 @@ body.dark .uno-card--face.uno-c--k { box-shadow: inset 0 0 0 1px rgba(255, 255, 
 }
 .uno-card__a { position: relative; z-index: 1; color: #fff; font-size: calc(var(--uno-w, 3.4rem) * 0.34); line-height: 1; direction: ltr; }
 .uno-card__a i { color: var(--uno-amber); font-style: normal; }
+/* The back carries the family mark, as سكرو's does (the retired «A.» tile, audit of 11 Dec 2026). */
+.uno-card__mark { width: 56%; height: auto; aspect-ratio: 1; border-radius: 22%; box-shadow: 0 4px 10px -5px rgba(0, 0, 0, 0.5); }
 @container (max-width: 22px) {
   .uno-card__a { display: none; }
 }
@@ -2700,6 +2702,9 @@ body.dark .dom-felt { background: radial-gradient(120% 90% at 50% 40%, color-mix
 .dom-bar__v { opacity: 0.8; }
 .dom-bar__pts { padding: 0 0.35em; border-radius: var(--r-full); background: var(--success-btn); color: var(--success-on); font-size: 0.8em; }
 .dom-bar > .btn--sm { align-self: center; width: auto; }
+/* The button or end just tapped, while the move travels (domSend, JS_RoomDomino.html): pressed in, and
+   brighter than its neighbours, which are only disabled. */
+.dom-bar .btn.is-pending, .dom-end.is-live.is-pending { transform: scale(0.94); opacity: 0.8; animation: none; transition: transform var(--dur-1) var(--ease-out); }
 
 /* --- The lobby: the seats of a game of teams --- */
 .dom-seating__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
@@ -2955,6 +2960,7 @@ button.dom-seatchip { cursor: pointer; transition: transform var(--dur-2) var(--
 @media (prefers-reduced-motion: reduce) {
   .dom-end.is-live, .dom-ttile.is-new-spinner, .dom-rrow.is-turning .dom-rtile, .dom-side { animation: none; }
   .dom-reveal__line.is-shown, .dom-htile, .dom-seat, .dom-mine, button.dom-seatchip { transition: none; }
+  .dom-bar .btn.is-pending, .dom-end.is-live.is-pending { transition: none; }
 }
 
 </style>

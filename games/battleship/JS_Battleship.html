@@ -2723,7 +2723,7 @@ if (typeof onLeaveScreen === 'function') {
 // whose shell is in the air; seen: the newest shot this phone has shown.
 // radar: this turn is a sweep (the radar button); sweeping: a sweep still turning over its area; seenScan: the newest sweep shown.
 const bsRoomLocal = { fleet: null, fleetKey: '', aim: -1, aimKey: '', peek: null, peekKey: '', sent: '', flying: '', seen: null, turnKey: '', turnSince: 0, clock: null, clockKey: null, hostTimer: null, hostTimerKey: '',
-  radar: false, sweeping: '', seenScan: null };
+  radar: false, sweeping: '', seenScan: null, seenGame: null };
 const BS_DRAFT_KEY = 'ashryBsDraft';
 
 const bsRoomSeat = (state) => (state.youAreScreen ? -1 : ((state.shared || {}).seats || []).indexOf(Room.me));
@@ -2804,6 +2804,8 @@ const bsRoomRadarReady = (state, seat) => seat !== -1 && bsRadarReady(((state.sh
 
 /** The count a sweep by `seat` found, where this screen may know it: the sweeper's own phone, and the TV. */
 function bsRoomCountOf(state, seat) {
+  // The screen's counts are the room's (screenOnly), never a tournament match's: none is shown there.
+  if (state.youAreScreen && (state.shared || {}).tourMid) return null;
   const mine = state.youAreScreen ? (((state.screen || {}).bsRadar) || [])[seat] : (bsRoomSeat(state) === seat ? (state.you || {}).radar : null);
   return mine && typeof mine.count === 'number' ? mine.count : null;
 }
@@ -2839,6 +2841,7 @@ function bsRoomSweep() {
   bsRoomRedraw();
   Promise.resolve(duelAct('radar', { cell: cell, seq: s.turnSeq })).then(() => {
     if (bsRoomLocal.sent === stamp) bsRoomLocal.sent = '';
+    bsRoomGiveAimBack(stamp, cell);
     bsRoomRedraw();
   });
 }
@@ -2890,6 +2893,8 @@ function bsRoomFire() {
   bsRoomRedraw();
   Promise.resolve(duelAct('fire', { cell: cell, seq: s.turnSeq })).then(() => {
     if (bsRoomLocal.sent === stamp) bsRoomLocal.sent = '';
+    // Refused or timed out (the turn still this one): the square stays aimed, one tap fires again.
+    if (bsRoomGiveAimBack(stamp, cell)) bsRoomRedraw();
     const st = duelRoomState();
     // Refused (or gone): the shell in the air never lands, and the page says so no longer.
     if (bsRoomLocal.flying === expect && !(st && st.game === 'battleship' && [st.code, st.shared.round, st.shared.shots].join('|') === expect)) {
@@ -2897,6 +2902,17 @@ function bsRoomFire() {
       bsRoomRedraw();
     }
   });
+}
+
+/** A shot or sweep that didn't go (the same turn still up, nothing aimed since): the aimed square back. */
+function bsRoomGiveAimBack(stamp, cell) {
+  const st = duelRoomState();
+  if (!st || st.game !== 'battleship' || bsRoomLocal.sent) return false;
+  const s = st.shared || {};
+  if (s.phase !== 'play' || s.turn !== bsRoomSeat(st) || [st.code, s.round, s.turnSeq].join('|') !== stamp) return false;
+  if (bsRoomAimOf(st) >= 0) return false;
+  bsRoomLocal.aim = cell;
+  return true;
 }
 
 function bsRoomPeek(side) {
@@ -2909,13 +2925,29 @@ function bsRoomPeek(side) {
 function bsRoomNoteShot(state) {
   const s = state.shared;
   const key = s.last ? [state.code, s.round, s.shots].join('|') : '';
+  const sk = s.scan ? [state.code, s.round, s.scan.mv].join('|') : '';
+  // Another game on the screen (a tournament's other match, its own new match, the next deal): the
+  // sea is drawn fresh, with no shell to land (setModel's fresh path), so nothing may wait for one -
+  // a flying left set here kept the phone from aiming or firing, and the TV's status stuck.
+  const game = [state.code, s.tourMid || '', s.round, s.dealId || ''].join('|');
+  if (bsRoomLocal.seenGame !== game) {
+    bsRoomLocal.seenGame = game;
+    bsRoomLocal.seen = key;
+    bsRoomLocal.seenScan = sk;
+    bsRoomLocal.flying = '';
+    bsRoomLocal.sweeping = '';
+    return;
+  }
   if (bsRoomLocal.seen === null) bsRoomLocal.seen = key;
   else if (key && key !== bsRoomLocal.seen) {
     bsRoomLocal.seen = key;
-    if (!motionOff() && bsView.r) bsRoomLocal.flying = key;
+    if (!motionOff() && bsView.r) {
+      bsRoomLocal.flying = key;
+      // Never longer than a shell takes: a shot the 3D sea doesn't play (drawn fresh) still lands.
+      setTimeout(() => { if (bsRoomLocal.flying === key) bsRoomLanded(null); }, 4000);
+    }
   }
   // «الرادار»: a new sweep turns over its area before anything says what it found.
-  const sk = s.scan ? [state.code, s.round, s.scan.mv].join('|') : '';
   if (bsRoomLocal.seenScan === null) { bsRoomLocal.seenScan = sk; return; }
   if (sk && sk !== bsRoomLocal.seenScan) {
     bsRoomLocal.seenScan = sk;
@@ -3297,6 +3329,7 @@ onRoomClocksReset(() => {
   bsRoomLocal.radar = false;
   bsRoomLocal.sweeping = '';
   bsRoomLocal.seenScan = null;
+  bsRoomLocal.seenGame = null;
   const st = Room.state;
   if (!st || st.game !== 'battleship' || st.phase === 'lobby') bsViewDrop();
 });

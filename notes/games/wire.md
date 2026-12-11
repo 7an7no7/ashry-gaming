@@ -240,3 +240,5 @@ catalog, the help); the rules are named `wire` / `WIRE_`, the page's code
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+**The audit of 11 Dec 2026.** A shake everyone finishes early gives back its unused time to the orders and waiting phones it pushed back (`w.shook`; it left the full 7 s on, so the bars jumped and orders came slower while the level clock ran). The push buttons answer Enter and Space (a keyboard, a TV remote). The last ten seconds' tick is keyed on the deal and level, so a level won with the same seconds left no longer silences that tick on the next.

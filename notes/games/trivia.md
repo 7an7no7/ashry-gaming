@@ -139,3 +139,7 @@ Decided while building (open to change, each in one place):
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
 
 **The board's heads (3 Oct 2026, the owner's look 7A):** a bigger icon and a short name on one line (`short: { ar, en }` on the long categories in `JS_TriviaBoardBank.html`, read by `tbColHead`); the question card keeps the full name.
+
+- 12 Dec 2026 (the audit of 11 Dec, E1, TQ2): an answer re-sent after a lost reply is taken quietly even once the question has closed (`room._answers` is checked before the phase), so it no longer says «انتهى وقت الإجابة» for an answer that counted; the same for the emoji and proverbs rooms' `guess` and `pick` (`RoomQuiz.js`). The phone's 0 lands at `endsAt` exactly (the owner's D1): `trivia.upTimer` / `quiz.upTimer`, a timer to `endsAt` by `roomServerNow()`, ends the clock instead of its next whole-second step (up to a second late), so the choices grey out and the host's close (1 s after, `TRIVIA_GRACE_MS` / `QUIZ_GRACE_MS`) goes when the grace ends.
+
+- 12 Dec 2026 (audit of 11 Dec): during دوري المعرفة's steal, or once the answer is shown, back or Escape no longer closes the card (`closeModal`).

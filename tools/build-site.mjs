@@ -281,6 +281,11 @@ const prevFiles = before.filter((f) => !nowFiles.includes(f));
    didn't change keeps its file name, so only the changed ones come), and a chunk is
    answered from there first. Activating keeps this build's chunks and the build
    before's (a page still open on that build loads its own), and drops the rest.
+   "The build before" is also the one whose worker this replaces: each build writes
+   its list of chunks into its own cache (./.files), and activating keeps that list
+   too, read before the old cache goes. A guest whose phone held a build older than
+   the four docs/g keeps, still in a room on it, lost its chunks to the new worker
+   and saw «مقدرناش نفتح اللعبة» at the next game (audit of 11 Dec 2026, L2).
    The pinned CDN files are kept from build to build too, in cdn-pinned: in the
    build's own cache every release deleted three.js, the fonts and the confetti
    and QR copies, and bowling or golf opened once no longer played offline. */
@@ -316,7 +321,7 @@ self.addEventListener('install', (event) => {
     g.match(f).then((hit) => hit || fetch(f).then((res) => { if (!res.ok) throw new Error(f + ' ' + res.status); return g.put(f, res); })))))
   // Everything is here: say so in the build's cache. The cache itself is opened before
   // anything is fetched, so Settings → الإصدار asks for this, not for the cache.
-  .then(() => caches.open(CACHE)).then((c) => c.put('./.installed', new Response('1')))
+  .then(() => caches.open(CACHE)).then((c) => c.put('./.files', new Response(JSON.stringify(GAME_FILES))).then(() => c.put('./.installed', new Response('1'))))
   .then(() => self.skipWaiting()));
 });
 
@@ -324,10 +329,15 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
     // Only this app's own builds' caches: on GitHub Pages the origin (7an7no7.github.io) is
     // shared with any other project page of the account, and theirs are not ours to delete.
-    .then((keys) => Promise.all(keys.filter((k) => /^ashry-\\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
-    .then(() => caches.open(CHUNKS)).then((g) => g.keys().then((reqs) => Promise.all(reqs
-      .filter((r) => KEEP_FILES.indexOf('./g/' + new URL(r.url).pathname.split('/').pop()) === -1)
-      .map((r) => g.delete(r)))))
+    .then((keys) => keys.filter((k) => /^ashry-\\d+$/.test(k) && k !== CACHE))
+    // The outgoing builds' own chunk lists, read before their caches go: a page still open on
+    // one of them loads its chunks from g-chunks, however old that build is.
+    .then((old) => Promise.all(old.map((k) => caches.open(k).then((c) => c.match('./.files'))
+      .then((res) => (res ? res.json() : [])).catch(() => [])))
+      .then((lists) => Promise.all(old.map((k) => caches.delete(k))).then(() => KEEP_FILES.concat(...lists))))
+    .then((keep) => caches.open(CHUNKS).then((g) => g.keys().then((reqs) => Promise.all(reqs
+      .filter((r) => keep.indexOf('./g/' + new URL(r.url).pathname.split('/').pop()) === -1)
+      .map((r) => g.delete(r))))))
     .then(() => self.clients.claim()));
 });
 

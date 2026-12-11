@@ -62,13 +62,15 @@ function bwLobbyHtml(state) {
   const way = bwWayOf();
   const think = duelThinkChoice('blockway');
   const hints = { duel: t.blockway_way_duel_hint, four: t.blockway_way_four_hint, teams: t.blockway_way_teams_hint };
+  // A tournament has no think clock and no computer players: their rows go while it is on (the duels' own row does the same).
+  const tourOn = way === 'duel' && typeof tourModeOf === 'function' && tourModeOf('blockway') === 'tour' && typeof tourCanStart === 'function' && tourCanStart(state);
   return `<div class="card card--tight">
       <div class="field">
         <label class="field__label">${escapeHTML(t.blockway_way_label || '')}</label>
         ${bwSeg([['duel', t.blockway_way_duel], ['four', t.blockway_way_four], ['teams', t.blockway_way_teams]], way, (v) => `setBwOpt('way', '${v}')`)}
         <p class="field__hint">${escapeHTML(hints[way] || '')}</p>
       </div>
-      <div class="field">
+      ${tourOn ? '' : `<div class="field">
         <label class="field__label">⏱️ ${escapeHTML(t.blockway_think_label || '')}</label>
         ${bwSeg(DUEL_THINK.blockway.map(v => [v, v ? v + '″' : t.blockway_think_off]), think, (v) => `setDuelThink('blockway', ${v})`)}
         ${think ? `<p class="field__hint">${escapeHTML(t.blockway_think_hint || '')}</p>` : ''}
@@ -77,7 +79,7 @@ function bwLobbyHtml(state) {
         <label class="field__label">🤖 ${escapeHTML(t.blockway_level_label || '')}</label>
         ${bwSeg(BW_LEVELS.map(v => [v, t['blockway_level_' + v]]), BW_LEVELS.indexOf(o.level) !== -1 ? o.level : 'mid', (v) => `setBwOpt('level', '${v}')`)}
         <p class="field__hint">${escapeHTML(t.blockway_level_hint || '')}</p>
-      </div>
+      </div>`}
     </div>`;
 }
 
@@ -283,6 +285,11 @@ function bwTrayHtml(state) {
     </div>`;
 }
 
+/** The duel's think clock without its own «time ran out» line: bwLastLine says that (it was said twice). */
+const bwThinkHtml = (state, t) => duelThinkHtml(Object.assign({}, state, { shared: Object.assign({}, state.shared, { last: null }) }), t);
+/** The away chip. On a four-seat board an absent seat is moved a step by the app, it doesn't lose: the line says so. */
+const bwAwayHtml = (state, t) => duelRoomAwayHtml(state, (state.shared || {}).multi ? Object.assign({}, t, { duel_away_left: bwT().blockway_away_left }) : t);
+
 /** What just happened, in a line: a fence and whose way it made longer, a jump, the clock's step. */
 function bwLastLine(state) {
   const t = bwT();
@@ -323,7 +330,7 @@ function bwPillsHtml(state) {
     turn: s.phase === 'play' ? s.turn : -1,
     players: [0, 1].map(i => ({ mark: bwFace(state, i), name: names[i] + (bwIsMe(state, i) ? ' · ' + (bwT().blockway_you || '') : ''), sub: sub(i), score: (s.scores || {})[(s.seats || [])[i]] || 0 }))
   });
-  return html.replace(/data-duel-pill="(\d)"/g, (m, k) => `${m} style="--pc:var(--bw-c${bwColour(s, Number(k))})"`);
+  return html.replace(/data-duel-pill="(\d)"/g, (m, k) => `${m} style="--pc:var(--bw-c${bwColour(s, Number(k))});--pc-on:var(--bw-c${bwColour(s, Number(k))}-on)"`);
 }
 
 function bwChipsHtml(state, tv) {
@@ -336,7 +343,7 @@ function bwChipsHtml(state, tv) {
   const chip = (i) => {
     const gone = !(s.pos || [])[i];
     const team = teams ? `<em class="bw-chip__team">${escapeHTML(i % 2 ? t.blockway_team_b : t.blockway_team_a)}</em>` : '';
-    return `<div class="bw-chip bw-c${bwColour(s, i)} ${s.phase === 'play' && s.turn === i ? 'is-turn' : ''} ${gone ? 'is-gone' : ''}" style="--pc:var(--bw-c${bwColour(s, i)})">
+    return `<div class="bw-chip bw-c${bwColour(s, i)} ${s.phase === 'play' && s.turn === i ? 'is-turn' : ''} ${gone ? 'is-gone' : ''}" style="--pc:var(--bw-c${bwColour(s, i)});--pc-on:var(--bw-c${bwColour(s, i)}-on)">
         ${bwFace(state, i)}
         <div><b>${escapeHTML(names[i])}${bwIsMe(state, i) ? ` <small>(${escapeHTML(t.blockway_you || '')})</small>` : ''}</b>
           <span>${team}🏁 <span class="metric">${gone ? '–' : steps[i]}</span> ${tv ? bwSticks((s.left || [])[i] || 0, max) : `🧱 <span class="metric">${(s.left || [])[i] || 0}</span>`}</span></div>
@@ -362,7 +369,7 @@ function bwRowsHtml(state) {
   const s = state.shared || {};
   const order = (s.result || {}).order || [];
   return `<div class="bw-rows">${order.map((x, n) => `
-      <div class="bw-row ${x.place === 1 ? 'is-top' : ''}" style="--pc:var(--bw-c${bwColour(s, x.seat)})">
+      <div class="bw-row ${x.place === 1 ? 'is-top' : ''}" style="--pc:var(--bw-c${bwColour(s, x.seat)});--pc-on:var(--bw-c${bwColour(s, x.seat)}-on)">
         <span class="bw-row__n metric">${x.place}</span>${bwFace(state, x.seat)}
         <span class="bw-row__name">${escapeHTML(x.name)}<small>${escapeHTML(x.gone ? t.blockway_row_gone : x.steps === 0 ? t.blockway_row_home : bwFill(t.blockway_row_short, { n: x.steps, steps: bwStepsWord(x.steps) }))}</small></span>
         <span class="bw-row__pts metric">+${bwPoints(x.place)}</span>
@@ -374,7 +381,7 @@ function bwOverHtml(state, tv) {
   const s = state.shared || {};
   const r = s.result || {};
   const walls = (s.walls || []).length;
-  const hero = `<div class="bw-hero" style="--pc:var(--bw-c${bwColour(s, r.winner)})">
+  const hero = `<div class="bw-hero" style="--pc:var(--bw-c${bwColour(s, r.winner)});--pc-on:var(--bw-c${bwColour(s, r.winner)}-on)">
       <span class="bw-hero__crown" aria-hidden="true">👑</span>${bwFace(state, r.winner)}
       <span class="bw-hero__title">${escapeHTML(bwOverTitle(state))}</span>
       <span class="bw-hero__sub">${escapeHTML(bwFill(t.blockway_end_sub, { n: s.moves || 0, w: walls }))}</span>
@@ -382,15 +389,18 @@ function bwOverHtml(state, tv) {
     </div>`;
   const again = `roomAct('playAgain', { round: ${Number(s.round) || 0} })`;
   const inRoom = state.youAreHost || (state.players || []).some(p => p.id === Room.me);
+  // Under four left, «جولة كمان» can't deal (and computer players join only in the lobby): say why, «لعبة أخرى» is the way on.
+  const short = (state.players || []).length < 4;
+  const shortNote = short ? `<p class="field__hint">${escapeHTML(t.blockway_need4_again || '')}</p>` : '';
   if (tv) {
     const podium = renderPodium(state, ((r.order || []).map(x => ({ id: x.id, name: x.name, score: bwPoints(x.place) }))), { unit: 'pt' });
-    return `${hero}${podium}
-      ${state.youAreHost ? `<div class="tv-actions">${tvBtn(t.blockway_again, again)}${tvBtn(t.room_another_game, "roomAct('backToHub')", 'ghost')}</div>` : ''}`;
+    return `${hero}${podium}${short ? `<div class="tv-scale">${shortNote}</div>` : ''}
+      ${state.youAreHost ? `<div class="tv-actions">${short ? tvBtn(t.room_another_game, "roomAct('backToHub')") : tvBtn(t.blockway_again, again) + tvBtn(t.room_another_game, "roomAct('backToHub')", 'ghost')}</div>` : ''}`;
   }
   return `<div class="bw-end">${hero}${bwRowsHtml(state)}
-      <div class="btn-stack">
-        ${inRoom ? roomMoveOnHtml(state, `<button class="btn btn--primary btn--lg" onclick="${again}">${escapeHTML(t.blockway_again || '')}</button>`) : ''}
-        ${state.youAreHost ? `<button class="btn btn--ghost btn--sm" onclick="roomAct('backToHub')">${escapeHTML(t.room_another_game || '')}</button>` : ''}
+      ${shortNote}<div class="btn-stack">
+        ${inRoom && !short ? roomMoveOnHtml(state, `<button class="btn btn--primary btn--lg" onclick="${again}">${escapeHTML(t.blockway_again || '')}</button>`) : ''}
+        ${state.youAreHost ? `<button class="btn ${short ? 'btn--primary btn--lg' : 'btn--ghost btn--sm'}" onclick="roomAct('backToHub')">${escapeHTML(t.room_another_game || '')}</button>` : ''}
       </div></div>`;
 }
 
@@ -484,7 +494,7 @@ ROOM_GAMES.blockway = {
           <div class="duel-layout__side">
             <div class="duel-head">
               ${four ? bwChipsHtml(state) : bwPillsHtml(state)}
-              ${s.phase === 'over' && !four ? `<p class="duel-status is-done">${escapeHTML(duelRoomResultLine(state, t))}</p>` : bwStatusHtml(state)}${duelThinkHtml(state, t)}${duelRoomAwayHtml(state, t)}
+              ${s.phase === 'over' && !four ? `<p class="duel-status is-done">${escapeHTML(duelRoomResultLine(state, t))}</p>` : bwStatusHtml(state)}${bwThinkHtml(state, t)}${bwAwayHtml(state, t)}
             </div>
             ${ghostW ? bwGhostLineHtml(state, ghostW, chk) + bwGhostBtnsHtml(chk) : bwLastLine(state) + (s.phase === 'play' ? bwTrayHtml(state) : '')}
             ${s.phase === 'over' ? (four ? bwOverHtml(state) : duelRoomOverHtml(state, t)) : (four ? '' : duelRoomWatchNote(state, t))}
@@ -555,10 +565,12 @@ TV_GAMES.blockway = {
         </div>`;
     }
     const names = bwNames(state);
-    const turnLine = s.phase === 'play' ? `<div class="bw-tvturn">${escapeHTML(bwFill(t.blockway_turn_of, { name: '' }).replace(/[…\s]+$/, ''))} <span class="bw-tx-c${bwColour(s, s.turn)}">${escapeHTML(names[s.turn] || '')}</span></div>` : '';
+    // The name goes where the line puts it («دور {name}», "{name}'s turn"): split the line at a marker.
+    const [tA, tB] = bwFill(t.blockway_turn_of, { name: '\u0001' }).replace(/[…\s]+$/, '').split('\u0001');
+    const turnLine = s.phase === 'play' ? `<div class="bw-tvturn">${escapeHTML(tA || '')}<span class="bw-tx-c${bwColour(s, s.turn)}">${escapeHTML(names[s.turn] || '')}</span>${escapeHTML(tB || '')}</div>` : '';
     const side = s.phase === 'over'
       ? `<div class="bw-tvover">${bwOverHtml(state, true)}</div>`
-      : `${turnLine}${bwChipsHtml(state, true)}${bwLastLine(state)}${duelThinkAt(state) ? `<div class="tv-scale">${duelThinkHtml(state, t)}</div>` : ''}${duelRoomAwayAt(state) ? `<div class="tv-scale">${duelRoomAwayHtml(state, t)}</div>` : ''}`;
+      : `${turnLine}${bwChipsHtml(state, true)}${bwLastLine(state)}${duelThinkAt(state) ? `<div class="tv-scale">${bwThinkHtml(state, t)}</div>` : ''}${duelRoomAwayAt(state) ? `<div class="tv-scale">${bwAwayHtml(state, t)}</div>` : ''}`;
     return `
       <div class="bw bw-look bw-tv">
         <div class="bw-tv__board">${board}</div>
@@ -605,16 +617,18 @@ function bwStyle() {
   st.id = 'bw-style';
   st.textContent = `
 .bw-look { --bw-c0:#2f6fe0; --bw-c1:#e0457b; --bw-c2:#d88a08; --bw-c3:#17a067;
+  --bw-c0-on:#fff; --bw-c1-on:#fff; --bw-c2-on:#1b1b1f; --bw-c3-on:#1b1b1f;
   --bw-c0-ink:#1f4fae; --bw-c1-ink:#b4245a; --bw-c2-ink:#8f5a00; --bw-c3-ink:#0d7047;
   --bw-stone:#cdbb9b; --bw-tile:#f1e7d5; --bw-tile-2:#e9dcc5; --bw-plank:#9a6433; --bw-plank-2:#b97b40; }
 body.dark .bw-look { --bw-c0:#5b93ff; --bw-c1:#ff6b9c; --bw-c2:#ffb627; --bw-c3:#3fd18f;
+  --bw-c0-on:#1b1b1f; --bw-c1-on:#1b1b1f; --bw-c2-on:#1b1b1f; --bw-c3-on:#1b1b1f;
   --bw-c0-ink:#8fb5ff; --bw-c1-ink:#ff9cbe; --bw-c2-ink:#ffcd6b; --bw-c3-ink:#7ee3b2;
   --bw-stone:#2b241c; --bw-tile:#4a3f31; --bw-tile-2:#433829; --bw-plank:#b27a42; --bw-plank-2:#d39654; }
 .shell__main > #view-room-blockway { max-width: 72rem; }
 .bw-look .bw-n { direction: ltr; unicode-bidi: isolate; font-weight: var(--fw-black); color: var(--text); }
 .bw-face { display: inline-grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--surface-2); flex: none; }
 .bw-face svg { width: 100%; height: 100%; display: block; }
-.bw-face__l { font-style: normal; font-weight: var(--fw-black); color: #fff; background: var(--pc, var(--accent)); width: 100%; height: 100%; display: grid; place-items: center; font-size: 1.05em; }
+.bw-face__l { font-style: normal; font-weight: var(--fw-black); color: var(--pc-on, var(--accent-on)); background: var(--pc, var(--accent)); width: 100%; height: 100%; display: grid; place-items: center; font-size: 1.05em; }
 .bw-boardwrap { position: relative; padding: 2.2%; border-radius: 20px; background: var(--bw-stone); box-shadow: inset 0 2px 6px rgba(0,0,0,.18), 0 10px 24px -16px rgba(0,0,0,.5); }
 .bw-board { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; touch-action: manipulation; }
 .bw-board.is-mine { cursor: pointer; }
@@ -631,7 +645,7 @@ body.dark .bw-look { --bw-c0:#5b93ff; --bw-c1:#ff6b9c; --bw-c2:#ffb627; --bw-c3:
 .bw-sq.is-move::after, .bw-sq.is-jump::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: var(--accent); opacity: .6; }
 .bw-sq.is-jump { box-shadow: 0 0 0 3px var(--accent) inset; }
 .bw-sq.is-jump::after { inset: 30%; opacity: 1; }
-.bw-c0, .own-c0 { --pc: var(--bw-c0); } .bw-c1, .own-c1 { --pc: var(--bw-c1); } .bw-c2, .own-c2 { --pc: var(--bw-c2); } .bw-c3, .own-c3 { --pc: var(--bw-c3); }
+.bw-c0, .own-c0 { --pc: var(--bw-c0); --pc-on: var(--bw-c0-on); } .bw-c1, .own-c1 { --pc: var(--bw-c1); --pc-on: var(--bw-c1-on); } .bw-c2, .own-c2 { --pc: var(--bw-c2); --pc-on: var(--bw-c2-on); } .bw-c3, .own-c3 { --pc: var(--bw-c3); --pc-on: var(--bw-c3-on); }
 .bw-tx-c0 { color: var(--bw-c0-ink); } .bw-tx-c1 { color: var(--bw-c1-ink); } .bw-tx-c2 { color: var(--bw-c2-ink); } .bw-tx-c3 { color: var(--bw-c3-ink); }
 .bw-wall { z-index: 2; border-radius: 3px; pointer-events: none; background: repeating-linear-gradient(90deg, var(--bw-plank) 0 22%, var(--bw-plank-2) 22% 25%); box-shadow: 0 3px 5px -1px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.18); }
 .bw-wall--v { background: repeating-linear-gradient(180deg, var(--bw-plank) 0 22%, var(--bw-plank-2) 22% 25%); }

@@ -3009,6 +3009,11 @@ function mg3DrawAim() {
   MG3.band.visible = true;
   // the aim guide: the path the putt would take, dotted
   if (MG3.input.guide && MG3.input.guide()) {
+    // The path is a whole putt simulated: at most every 60 ms from the finger (the frame loop draws the
+    // last move it skipped), and again on the hole's clock where a moving piece changes it (mg3Tick).
+    const at = performance.now();
+    if (at - (MG3.guideAt || 0) < 60) { MG3.guideStale = true; return; }
+    MG3.guideAt = at; MG3.guideStale = false;
     const others = MG3.input.others ? MG3.input.others() : null;
     const sim = golfStart(MG3.hole, from, Object.assign({ t0: Math.max(0, Math.round(MG3.clock())) }, s), others || undefined);
     const pts = MG3.guidePts;
@@ -3118,6 +3123,9 @@ function mg3Tick(now, dt) {
     }
   });
   MG3.fx = MG3.fx.filter(f2 => { const keep = f2.step(now); if (!keep) f2.remove(); return keep; });
+  // The aim guide follows a finger held still: a skipped move, or a windmill / slider / spinner turning.
+  if (MG3.pull && (MG3.guideStale || (MG3.guide && MG3.guide.visible && now - (MG3.guideAt || 0) > 150
+    && MG3.movers.some(m => m.kind === 'mill' || m.kind === 'slider' || m.kind === 'spinner')))) mg3DrawAim();
   if (MG3.onFrame) MG3.onFrame(now);
 }
 
@@ -3131,7 +3139,9 @@ function mg3Draw(force) {
 // Leaving the course's screens lets go of the renderer (and its memory).
 onLeaveScreen((from, to) => {
   const golf = mgOnCourseScreen;
-  if (golf(from) && !golf(to)) {
+  // A TV leaving the room: Room.state is already null, so ask where the canvas is instead.
+  const tvHadIt = from === 'room-tv' && !!(MG3.canvas && MG3.canvas.closest && MG3.canvas.closest('#view-room-tv'));
+  if ((golf(from) || tvHadIt) && !golf(to)) {
     mg3Dispose();
     mgSoloStopTimers();
     // The room's redraw timer and its putt clock too: the clock is started afresh on the way back.
@@ -3225,7 +3235,8 @@ function mgBanner(root, text, sub, kind) {
   const el = mgPart(root, 'banner');
   if (!el) return;
   // "+1" and "· 7" held left to right inside an Arabic line, or they read "1+".
-  const iso = (x) => escapeHTML(x).replace(/([+−-]?\d+)/g, MG_LRI + '$1' + MG_PDI);
+  // Isolate first, escape after: the other way round wrapped the 39 of an escaped apostrophe (&#39;).
+  const iso = (x) => escapeHTML(String(x).replace(/([+−-]?\d+)/g, MG_LRI + '$1' + MG_PDI));
   el.innerHTML = `<span class="mg-banner__text">${iso(text)}</span>${sub ? `<small>${iso(sub)}</small>` : ''}`;
   el.className = 'mg-banner is-on ' + (kind ? 'mg-banner--' + kind : '');
   clearTimeout(mgBannerTimer);
@@ -3691,6 +3702,9 @@ function mgRoomCanPutt(state) {
   const b = s.balls[Room.me];
   if (!b || b.done || mgRoom.pending) return false;
   if (mgBallWet(Room.me)) return false;
+  // The putt clock showed 0: the server's gentle putt is on its way (it waits a short grace for a
+  // putt already sent), so a putt from here now would only be dropped and replayed over.
+  if (s.settings && s.settings.clock && b.clockAt && mgServerNow() >= b.clockAt) return false;
   if (s.settings.mode === 'turns') return s.turn === Room.me && !mg3Rolling();
   return !mg3Rolling(Room.me);
 }
@@ -3784,7 +3798,8 @@ function mgRoomEnded(pid, sim, known) {
     if ((mine || tv) && n <= h.par) { playSound('success'); if (n === 1 && typeof playFx === 'function') playFx('applause'); }
     if (mine && n < h.par && typeof confetti === 'function') confetti({ particleCount: n === 1 ? 180 : 90, spread: 80, origin: { y: 0.55 } });
     if (mine) haptic('double');
-  } else if (mine && (typeof known === 'number' ? known : sh ? sh.n : 0) > golfMaxOf(h)) mgBanner(root, mgT('mg_picked', { n: golfMaxOf(h) + 1 }), '', 'picked');
+  // The server picks the ball up once its count reaches the most (b.n >= max), so a miss on the last stroke says so too.
+  } else if (mine && (typeof known === 'number' ? known : sh ? sh.n : 0) >= golfMaxOf(h)) mgBanner(root, mgT('mg_picked', { n: golfMaxOf(h) + 1 }), '', 'picked');
   // A ball this putt knocked in, or into the water: said on its own phone and the TV.
   (sim.others || []).forEach(o => {
     if (o.end !== 'cup' && o.end !== 'water') return;
@@ -3878,6 +3893,7 @@ function mgHostButtons(state) {
 
 function mgStopClock() {
   if (mgRoom.clock) mgRoom.clock.stop();
+  clearTimeout(mgRoom.zeroT);
   mgRoom.clock = null;
   mgRoom.clockKey = '';
 }
@@ -3912,6 +3928,8 @@ function mgTickClock(state) {
     },
     onEnd: () => { mgRoom.clock = null; paint(); }
   });
+  // 0 at the server's clockAt exactly, not at the clock's next whole-second step (putts stop there too).
+  mgRoom.zeroT = setTimeout(() => { if (mgRoom.clockKey === String(due)) paint(); }, Math.max(0, due - Date.now()) + 20);
 }
 
 /** The players' chips over the course: each colour, strokes this hole, and who is up. */
@@ -3992,6 +4010,15 @@ function mgOverHtml(state, tv) {
 }
 
 /** The strip, the hint, the players, the host's row, the card: updated in place. */
+/** No course on this phone (no 3D, or three.js never came): a gentle putt at the hole for
+ *  its ball, the one the clock makes, so the game never waits on it (as bowling's plain throw).
+ *  Its own function: the host row's refresh draws it too, or it would wipe the button. */
+function mgPlainHtml(state, tv) {
+  const me = !tv && state.shared && state.shared.balls && state.shared.balls[Room.me];
+  return me && mgNo3d && !mg3Ready() && mgRoomCanPutt(state)
+    ? `<div class="mg-plain"><button type="button" class="btn btn--primary btn--sm btn--auto" onclick="mgRoomPlain()">⛳ ${escapeHTML(mgT('mg_plain_putt'))}</button></div>` : '';
+}
+
 function mgRoomChrome(state, root, tv) {
   if (!root || !state || !state.shared) return;
   const s = state.shared;
@@ -4020,11 +4047,7 @@ function mgRoomChrome(state, root, tv) {
   const host = mgPart(root, 'host');
   if (host) {
     const b = mgHostButtons(state);
-    // No course on this phone (no 3D, or three.js never came): a gentle putt at the hole for
-    // its ball, the one the clock makes, so the game never waits on it (as bowling's plain throw).
-    const plain = !tv && mine && mgNo3d && !mg3Ready() && mgRoomCanPutt(state)
-      ? `<div class="mg-plain"><button type="button" class="btn btn--primary btn--sm btn--auto" onclick="mgRoomPlain()">⛳ ${escapeHTML(mgT('mg_plain_putt'))}</button></div>` : '';
-    mgSet(host, tv ? (b.length ? `<div class="tv-actions">${b.map(x => tvBtn(x[0], x[1], 'ghost')).join('')}</div>` : '') : plain + roomHostRow(b));
+    mgSet(host, tv ? (b.length ? `<div class="tv-actions">${b.map(x => tvBtn(x[0], x[1], 'ghost')).join('')}</div>` : '') : mgPlainHtml(state, tv) + roomHostRow(b));
   }
   // The card between holes and the end wait for the last roll to land on this screen.
   const panel = mgPart(root, 'panel');
@@ -4149,7 +4172,7 @@ setInterval(() => {
     const host = root && mgPart(root, 'host');
     if (host) {
       const b = mgHostButtons(st);
-      mgSet(host, st.youAreScreen ? (b.length ? `<div class="tv-actions">${b.map(x => tvBtn(x[0], x[1], 'ghost')).join('')}</div>` : '') : roomHostRow(b));
+      mgSet(host, st.youAreScreen ? (b.length ? `<div class="tv-actions">${b.map(x => tvBtn(x[0], x[1], 'ghost')).join('')}</div>` : '') : mgPlainHtml(st, false) + roomHostRow(b));
     }
   }
 }, 500);

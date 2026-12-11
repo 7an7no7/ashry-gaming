@@ -179,7 +179,10 @@ function bankRoomPress(btn) {
   return saved;
 }
 function bankRoomUnpress(saved) {
-  saved.forEach(b => { b.el.disabled = b.disabled; b.el.classList.remove('is-pending'); b.el.style.opacity = ''; b.el.style.transform = ''; });
+  // A redraw still waiting (bankDeferRedraw) means these buttons are the old frame's, which render()
+  // had rested: they stay rested until it comes, or a tap sends a stale move.
+  const waiting = !!bankRoomLocal.redrawTimer;
+  saved.forEach(b => { b.el.disabled = waiting ? true : b.disabled; b.el.classList.remove('is-pending'); b.el.style.opacity = ''; b.el.style.transform = ''; });
 }
 
 function bankRoomSkip() {

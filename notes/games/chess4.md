@@ -214,6 +214,15 @@ rules are named `chess4` / `CHESS4_` and the page's code `ch4`.
   (`ch4StatusHtml`, `.ch4-tx--*`: the colour's dark edge on a light page, its light tint on a
   dark one), a dot of the colour before anyone else's «دور …». Phones and the TV alike.
 
+## The audit of 11 Dec 2026: fixed
+
+- **The +20 for a discovered-check mate goes to the discoverer again** (X1, a regression of 83484ba):
+  `chess4Play` keeps a check's giver while the set of seats attacking that king is unchanged, so a
+  bystander's move between the discovery and the mate no longer takes it; a check a move adds, or one it
+  takes away, is the mover's (the 8 Oct case of a second check added still pays the second checker).
+- **Play again seats a latecomer in a computer player's colour** (X2): the empty colours and the bots'
+  go to whoever is watching (not kept watching by the host) before a new bot is made.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

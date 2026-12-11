@@ -223,6 +223,8 @@ function errEntry(body, ua) {
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '<email>')
     // A quoted piece is kept only when it reads like code (a property, a function name).
     .replace(/(['"`])([^'"`]*)\1/g, (all, q, inner) => (/^[\w$.#\[\]-]{1,40}$/.test(inner) ? all : q + '…' + q))
+    // Three digits or more (an id, a count, a time) collapse, so one error is one line. A robot's
+    // tag looked for in the log is letters only (play-all.mjs, SV5): one with digits was lost.
     .replace(/\d{3,}/g, '#')
     .slice(0, 100);
   const frame = String(body.f || '').replace(/[^\w$.@:<>/-]/g, '').slice(0, 56) || '?';   // 100 + ' @ ' + 56 fits the log's 160
@@ -273,6 +275,10 @@ const crewUseAllowed = limiter(600, 10 * 60 * 1000);
 // Joining by code, so the 4-letter codes can't be swept one after another. Far above a
 // household's phones and the robot tests' joins from one address; per instance, a brake.
 const joinAllowed = limiter(600, 10 * 60 * 1000);
+// «في غلطة؟» and العرّاف's misses each have their own hour (SV8, the audit of 11 Dec 2026): they shared
+// /count's, and a busy household's game starts used it up, so a report after that was dropped.
+const reportAllowed = limiter(60, 60 * 60 * 1000);
+const missAllowed = limiter(60, 60 * 60 * 1000);
 const PACK_KINDS = ['quiz', 'words'];
 const packStub = (env, code) => env.PACKS.get(env.PACKS.idFromName('pack:' + code));
 
@@ -628,7 +634,7 @@ export default {
         const game = String(body.game || '');
         const item = String(body.text || '').trim();
         const lang = body.lang === 'en' ? 'en' : 'ar';
-        if (APP_REPORT_IDS.indexOf(game) !== -1 && item && countAllowed(request)) {
+        if (APP_REPORT_IDS.indexOf(game) !== -1 && item && reportAllowed(request)) {
           await env.WORDS.get(env.WORDS.idFromName('reports')).add([{ lang, cat: game, word: item, long: true, keep: true }]);
         }
       } catch (err) { /* a report is never worth an error */ }
@@ -644,7 +650,7 @@ export default {
         const text = await request.text();
         const body = JSON.parse(text.length < 3000 ? text : '{}') || {};
         const miss = oracleMissOf(body);
-        if (miss && countAllowed(request)) {
+        if (miss && missAllowed(request)) {
           await env.WORDS.get(env.WORDS.idFromName('oracle')).add([{ lang: miss.lang, cat: miss.name, word: miss.word, xl: true, keep: true }]);
         }
       } catch (err) { /* a miss is never worth an error */ }

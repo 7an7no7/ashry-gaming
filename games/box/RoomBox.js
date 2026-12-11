@@ -84,14 +84,17 @@ const BOX_TRAITS = {
   gain:    ['treasure', 'steal'],                              // whoever takes it surely gains money
   lose:    ['scorpion', 'bill'],                               // whoever takes it surely loses more money
   nomoney: ['key', 'empty'],                                   // no money moves at all
-  moves:   ['treasure', 'scorpion', 'bill', 'steal'],          // money surely moves (double or nothing may move nothing)
-  others:  ['bill', 'steal'],                                  // it touches a player other than the taker
+  // Not the scorpion or the bill: a winner who bid all they had («كله») has nothing left for them to take,
+  // so nothing moves and nobody else is touched - and the clues are dealt before anyone bids (BW1).
+  moves:   ['treasure', 'steal'],                              // money surely moves (double or nothing may move nothing)
+  others:  ['steal'],                                          // it touches a player other than the taker
   alone:   ['treasure', 'scorpion', 'double', 'key', 'empty'], // it touches the taker only
   luck:    ['double'],                                         // luck decides
   shiny:   ['treasure', 'key', 'double'],                      // something that shines
   alive:   ['scorpion']                                        // something alive
 };
-const BOX_TRAIT_STRENGTH = { gain: 2, lose: 2, nomoney: 2, moves: 1, others: 2, alone: 1, luck: 3, shiny: 2, alive: 3 };
+// «others» is the thief's alone now: a trait of one kind is the strongest, as luck and alive are.
+const BOX_TRAIT_STRENGTH = { gain: 2, lose: 2, nomoney: 2, moves: 1, others: 3, alone: 1, luck: 3, shiny: 2, alive: 3 };
 
 /** Every true clue for this box. `prev` is the kind of the box opened before it (or null). */
 const boxClueCandidates = (b, prev, rnd) => {

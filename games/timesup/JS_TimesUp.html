@@ -760,6 +760,8 @@ function timesUpClearSave() {
 /** Called by restoreView for play-timesup: back to the current turn's ready card, or false. */
 function restoreTimesUp() {
   const g = typeof appState !== 'undefined' ? appState.timesup : null;
+  // The game finished (its result was up): back to the setup, without «the round was lost».
+  if (g && g.over) { setTimeout(() => { timesUpClearSave(); setView('setup-timesup'); }, 50); return true; }
   if (!g || !Array.isArray(g.deck) || !g.deck.length || !Array.isArray(g.currentRoundDeck)
     || (!g.currentRoundDeck.length && !(g.turnSum && Array.isArray(g.turnSum.cards)))
     || !g.teams || !Array.isArray(g.teams[1]) || !Array.isArray(g.teams[2]) || !g.teams[1].length || !g.teams[2].length
@@ -1071,6 +1073,8 @@ function endTimesUpTurn(timeRanOut) {
   timesUpState.roundUndo = null;
   // The card on screen is not scored by a ✅ behind the list.
   timesUpState.currentCard = '';
+  // The carried seconds were this turn's: the next team starts on the full clock, after a reload on the list too.
+  timesUpState.readyCarry = 0;
 
   // Rotate player and switch team
   timesUpState.activePlayerIndex[timesUpState.activeTeam]++;
@@ -1230,7 +1234,9 @@ function finishTimesUpGrandFinale() {
 
   // The last card is gone: ✅ behind the result sheet must not score again.
   timesUpState.currentCard = '';
-  timesUpClearSave();
+  // Not cleared: marked over, so a reload with the result up goes to the setup quietly (restoreTimesUp).
+  appState.timesup = { over: true };
+  if (typeof saveToLocal === 'function') saveToLocal();
   const score1 = timesUpState.scores[1];
   const score2 = timesUpState.scores[2];
 

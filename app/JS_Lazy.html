@@ -78,9 +78,16 @@ function lzLoadOne(id) {
   // chunk with a `const` of its own (chunkCode, tools/lazy-split.mjs), so whichever
   // copy comes second is refused by the browser before any of it runs.
   var s = lz.tags[id];
+  // A script stuck in the page (timed out, never ran) holds every in-order script inserted
+  // after it: while one is, a new chunk goes the retry's way too (after what it needs, async).
+  var stuck = Object.keys(lz.stale).some(function (k) { return !lz.loaded[k]; });
   var p = s ? lzWatch(id, s)
-    : !lz.stale[id] ? lzWatch(id, lzInsert(id, false))
-    : Promise.all((LZ.chunks[id].d || []).map(lzLoadOne)).then(function () {
+    : !lz.stale[id] && !stuck ? lzWatch(id, lzInsert(id, false))
+    // Only the chunks that run before this one are waited for: the duels and دوتس / إكس أو
+    // need each other, and waiting on both ways recursed until the stack overflowed.
+    : Promise.all((LZ.chunks[id].d || []).filter(function (d) {
+        return LZ.order.indexOf(d) < LZ.order.indexOf(id);
+      }).map(lzLoadOne)).then(function () {
         if (lz.loaded[id]) return;
         return lzWatch(id, lz.tags[id] || lzInsert(id, true));
       });
@@ -111,7 +118,8 @@ function lzWait(ids, retry, key) {
   // chunk opens nothing over a sheet opened since (setView would shut it) or after a trip away.
   lz.from[key] = lzView() + '#' + lz.nav + (lzModalOpen() ? '+' : '');
   lzBusy(1);
-  lzEnsure(ids).then(function () {
+  // Through a promise, so a throw inside comes out as a failure and the pill always goes.
+  Promise.resolve().then(function () { return lzEnsure(ids); }).then(function () {
     lzBusy(-1);
     if (lz.pending[key] !== retry) return;
     delete lz.pending[key];
@@ -361,8 +369,11 @@ function lzBootChunks() {
     if (best === 'daily' && typeof soloDailyKept === 'function' && typeof soloRealToday === 'function') {
       var kept = soloDailyKept(), today = soloRealToday();
       Object.keys(kept).forEach(function (id) {
-        if (!kept[id] || kept[id].day !== today || !LZ.games[id]) return;
-        if (typeof soloDailyResult === 'function' && soloDailyResult(id, today)) return;
+        if (!kept[id] || !LZ.games[id]) return;
+        // One set aside before midnight and not finished is still going (D3, soloDailyKeptOpen).
+        if (typeof soloDailyKeptOpen === 'function') { if (!soloDailyKeptOpen(id, kept[id])) return; }
+        else if (kept[id].day !== today) return;
+        if (kept[id].day === today && typeof soloDailyResult === 'function' && soloDailyResult(id, today)) return;
         want = want.concat(LZ.games[id]);
       });
     }

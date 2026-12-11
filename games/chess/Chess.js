@@ -279,6 +279,9 @@ function chessDo(p, m) {
   const pc = b[from], side = p.side;
   let cap = b[to], capSq = to;
   if (flags & CHESS_F_EP) { capSq = side ? to + 8 : to - 8; cap = b[capSq]; }
+  // A 960 castle can put the king on its own rook's square: that rook is not a capture (it would
+  // reset the fifty-move count and the repetition history). chessUndo's castle branch ignores cap.
+  if (flags & CHESS_F_CASTLE) cap = 0;
   p.stack.push(m, cap, p.castle, p.ep, p.half, p.lo, p.hi);
   let lo = p.lo, hi = p.hi;
   if (flags & CHESS_F_CASTLE) {

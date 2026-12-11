@@ -285,3 +285,5 @@ Picked from the ideas page of 2 Oct 2026 (https://claude.ai/artifact/7Mhgw1ePSi3
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+- 12 Dec 2026 (the audit of 11 Dec, HG3): a typed question whose send fails comes back in its panel while it is still that turn's ask (`gwSendTyped`), instead of being lost on the next redraw.

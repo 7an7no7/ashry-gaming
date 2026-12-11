@@ -43,7 +43,8 @@ function roomNextArgs(state, extra) {
 const ballotPicked = { key: '', option: '' };
 function ballotKey(state) {
   const s = state.shared || {};
-  return [state.code, s.dealId, s.round, s.turn].join('|');
+  // الحرباء's «الإعادة» is a new vote in the same round: its own key, or the first vote's tile shows lit.
+  return [state.code, s.dealId, s.round, s.turn, s.revote ? 'revote' : ''].join('|');
 }
 function ballotPick(btn, key, option) {
   ballotPicked.key = key;
@@ -81,10 +82,19 @@ function ballotOptionSend(btn, action, payload) {
 }
 
 /** Are this vote's options the players themselves (مين أكتر واحد, the accusations)? */
+const ballotPeopleWas = { key: '', ids: [] };
 function ballotIsPeople(state) {
   const v = state.shared.vote;
   const ids = (state.players || []).map(p => p.id);
-  return !!(v.options.length && v.options.every(o => ids.indexOf(o.id) !== -1));
+  const key = ballotKey(state);
+  if (v.options.length && v.options.every(o => ids.indexOf(o.id) !== -1)) {
+    ballotPeopleWas.key = key;
+    ballotPeopleWas.ids = v.options.map(o => o.id);
+    return true;
+  }
+  // Someone on the ballot left mid-vote (its options are never pruned): the same vote stays the
+  // faces it was drawn as, not plain rows, and a voter's lit pick stays lit.
+  return !!(v.options.length && ballotPeopleWas.key === key && v.options.every(o => ballotPeopleWas.ids.indexOf(o.id) !== -1));
 }
 
 /**

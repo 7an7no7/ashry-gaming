@@ -828,7 +828,17 @@ function gwSendTyped(form) {
   gwLocal.typed = '';
   gwLocal.panel = null;
   haptic('light');
-  duelAct('typed', { text: text, seq: s.turnSeq });
+  // Not delivered (a timeout, a lost socket): the question comes back in its panel while it is still
+  // this turn's ask, or the next redraw drops it and it has to be typed again.
+  Promise.resolve(duelAct('typed', { text: text, seq: s.turnSeq })).then(ok => {
+    if (ok) return;
+    const st = (duelRoomState() || {}).shared || {};
+    if (st.stage === 'ask' && st.turnSeq === s.turnSeq && !gwLocal.typed) {
+      gwLocal.typed = text;
+      gwLocal.panel = 'typed';
+      gwRedraw();
+    }
+  });
 }
 
 /* --- the table's moments: the answer bubble and the guess's drum roll ------------- */

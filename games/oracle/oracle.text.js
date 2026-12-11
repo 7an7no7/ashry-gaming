@@ -7,7 +7,7 @@ gameText({
     ar: {
       setup_oracle: "العرّاف",
       cat_oracle: "فكّر في حد أو حاجة، والعرّاف يعرفها في 20 سؤال",
-      oracle_setup_say: "فكّر في حد مشهور أو شخصية أو حيوان أو حاجة… وأنا هعرفه!",
+      oracle_setup_say: "فكّر في حد مشهور أو شخصية أو حيوان أو حاجة أو بلد… وأنا هعرفه!",
       oracle_kinds_p: "شخص مشهور",
       oracle_kinds_c: "شخصية كارتون أو فيلم",
       oracle_kinds_a: "حيوان",
@@ -49,7 +49,7 @@ gameText({
       oracle_send: "ابعت",
       oracle_learn: "هيوصل للعرّاف ويتعلّمه المرة الجاية",
       oracle_thanks: "شكراً، هتعلّم",
-      oracle_used_all: "{q} سؤال و{g} تخمينات",
+      oracle_used_all: "{q} سؤال و{gs}",
       oracle_guessed: "خمّنت: {list}",
       oracle_kind_p: "شخصية مشهورة",
       oracle_kind_c: "شخصية من كارتون أو فيلم أو حكاية",
@@ -61,7 +61,7 @@ gameText({
     en: {
       setup_oracle: "The Oracle",
       cat_oracle: "Think of someone or something; the Oracle finds it in 20 questions",
-      oracle_setup_say: "Think of a famous person, a character, an animal or a thing… and I'll know it!",
+      oracle_setup_say: "Think of a famous person, a character, an animal, a thing or a place… and I'll know it!",
       oracle_kinds_p: "A famous person",
       oracle_kinds_c: "A cartoon or film character",
       oracle_kinds_a: "An animal",
@@ -103,7 +103,7 @@ gameText({
       oracle_send: "Send",
       oracle_learn: "It goes to the Oracle, who learns it for next time",
       oracle_thanks: "Thank you, I'll learn it",
-      oracle_used_all: "{q} questions and {g} guesses",
+      oracle_used_all: "{q} questions and {gs}",
       oracle_guessed: "Guessed: {list}",
       oracle_kind_p: "A famous person",
       oracle_kind_c: "A character from a cartoon, film or tale",
@@ -117,7 +117,7 @@ gameText({
     ar: {
       oracle: `
             <ol class="list-decimal list-inside space-y-1 text-xs">
-                <li>فكّر في حد مشهور (مصري أو عربي أو من العالم)، أو شخصية كارتون أو فيلم أو حكاية، أو حيوان، أو حاجة أو شغلانة. متقولش لحد.</li>
+                <li>فكّر في حد مشهور (مصري أو عربي أو من العالم)، أو شخصية كارتون أو فيلم أو حكاية، أو حيوان، أو حاجة أو شغلانة، أو بلد أو مدينة. متقولش لحد.</li>
                 <li>العرّاف بيسأل لحد <b>20 سؤال</b>، ونوع اللي في دماغك من ضمنهم («هو إنسان؟»). جاوب <b>أيوه</b> أو <b>لأ</b> أو <b>غالباً أيوه</b> أو <b>غالباً لأ</b> أو <b>مش عارف</b>.</li>
                 <li>لو اتلخبطت دوس <b>رجّع</b> وتتشال آخر إجابة.</li>
                 <li>أول ما يبقى متأكد بيخمّن، وليه <b>3 تخمينات</b> بس. لو قال الصح يكسب، ولو خلّصهم تكسب إنت.</li>
@@ -127,7 +127,7 @@ gameText({
     en: {
       oracle: `
             <ol class="list-decimal list-inside space-y-1 text-xs">
-                <li>Think of a famous person (Egyptian, Arab or from anywhere), a character from a cartoon, a film or a tale, an animal, or a thing or a job. Tell nobody.</li>
+                <li>Think of a famous person (Egyptian, Arab or from anywhere), a character from a cartoon, a film or a tale, an animal, a thing or a job, or a country or a city. Tell nobody.</li>
                 <li>The Oracle asks up to <b>20 questions</b>, what kind of thing it is among them ("Is it a human?"). Answer <b>Yes</b>, <b>No</b>, <b>Probably</b>, <b>Probably not</b> or <b>Don't know</b>.</li>
                 <li>Slipped? <b>Undo</b> takes back the last answer.</li>
                 <li>Once he is sure he guesses, with <b>3 guesses</b> in all. Right, and he wins; out of guesses, and you win.</li>

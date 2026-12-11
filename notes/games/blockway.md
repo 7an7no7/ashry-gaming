@@ -49,8 +49,18 @@ TV only. Its own card (its own name), in the duels' family: its one-on-one way I
 - **Places in four on a board**: the winner, then by steps home (walls only, pieces ignored), ties
   sharing a place; the result shows +5 / +3 / +2 / +1 for those places. Across several games in a
   row the board is wins (the night banks it), this game's place breaking a tie. Two against two:
-  the winning side first, both partners (PROGRAM_TEAMS: the side with more wins, the last game's on
-  a level).
+  the winning side first, both partners (PROGRAM_TEAMS: the side whose two people have more wins
+  between them, the last game's on a level - partners are dealt afresh every game, so a seat's side
+  across games is not a pair; audit 11 Dec 2026, Q1). Under four left after a game, «جولة كمان» gives
+  way to a line and «لعبة أخرى» (computer players join only in the room's lobby; Q10).
+- **A seat that can't move** (four on a board, boxed in by pawns): a computer player puts a wall if it
+  has one; a seat with no step and no walls is passed over (`bwNextMover`), so the game never stalls
+  (audit 11 Dec 2026, Q4).
+- **The lines**: on a four-seat board the away chip says the app will move them a step
+  (`blockway_away_left`, `bwAwayHtml`), not the duel's «يخسر غياب»; the clock's step is said once
+  (`bwLastLine`; `bwThinkHtml` is the duel's clock without its own line). With the tournament on,
+  the lobby hides «وقت الدور» and «مستوى الكمبيوتر» (a tournament has neither). A face with no
+  picture writes its letter in the seat colour's own ink (`--bw-cN-on`).
 - **One thing to do is done for you**: a step that is the only one, with no walls left, and that
   doesn't win - the server makes it after a beat (`ROOM_FORCED_GAMES.blockway`).
 

@@ -440,9 +440,10 @@ function vtWire(el) {
 function vtSend(action, payload) {
   const s = (Room.state && Room.state.shared) || {};
   if (vt.pend) vt.pend.at = Room.state;
-  // `m`: the side's mistakes this phone has seen, so a double tap's second miss isn't counted again.
+  // `mm`: this player's own mistakes this phone has seen, so a double tap's second miss isn't counted
+  // again (their own, not the side's: a teammate's mistake at the same moment still counts).
   const mine = Room.state ? vtMine(Room.state) : null;
-  const m = mine && mine.side && typeof mine.side.mistakes === 'number' ? { m: mine.side.mistakes } : {};
+  const m = mine && mine.side ? { mm: (mine.side.missBy || {})[Room.me] || 0 } : {};
   Room.act(action, Object.assign({ safe: s.safeNo }, m, payload)).catch((err) => {
     if (!err || !err.quiet) showToast((err && err.message) || '', 'error');
     vtUnpend();
@@ -456,6 +457,7 @@ function vtUnpend() {
   (p.els || []).forEach((n) => {
     if (!n) return;
     n.classList.remove('is-pending', 'is-hit');
+    if (p.cut) n.classList.remove('is-cut');
     n.style.opacity = ''; n.style.transform = ''; n.style.background = '';
     if (n.tagName === 'BUTTON') n.disabled = false;
   });
@@ -499,13 +501,19 @@ function vtTap(hit) {
   const slide = hit.closest('[data-vt-i]');
   const i = slide ? Number(slide.dataset.vtI) : -1;
   if (i < 0) return;
-  if (s.phase !== 'play') { haptic('light'); return; }
+  // The candles are lit from startAt; the phase turns a moment later (the server's alarm): a tap in
+  // that moment goes (the server turns the phase on it too).
+  const lit = s.phase === 'ready' && vtNow() >= (s.startAt || Infinity);
+  if (s.phase !== 'play' && !lit) { haptic('light'); return; }
   const key = sk + '|' + i;
   if (act === 'cut') {
     const w = Number(hit.dataset.w);
     if (vt.arm && vt.arm.key === key && vt.arm.w === w) {
       vt.arm = null;
+      // Shown cut at once, and put back if the server refuses or drops it (the next state has the truth).
+      vtUnpend();
       hit.classList.add('is-cut');
+      vt.pend = { els: [hit], cut: true };
       haptic('medium'); vtSnip();
       vtSend('cut', { i, w });
     } else {
@@ -515,7 +523,10 @@ function vtTap(hit) {
     }
   } else if (act === 'sym') {
     haptic('light'); vtClick(1.1);
+    // Pending, so a wrong first symbol (pressed stays [] and the stage isn't redrawn) doesn't stay pressed in.
+    vtUnpend();
     hit.classList.add('is-hit');
+    vt.pend = { els: [hit] };
     vtSend('sym', { i, s: hit.dataset.s });
   } else if (act === 'dg') {
     const dg = vt.dial[key] || (vt.dial[key] = [0, 0, 0]);
@@ -542,8 +553,10 @@ function vtTap(hit) {
     hit.classList.add('is-hit');
     hit.style.transform = 'translateY(0.2em)';
     if (dot) { dot.classList.add('is-pending'); dot.style.background = '#1f9d55'; dot.style.opacity = '0.5'; }
-    if (!vt.pend) vt.pend = { els: [], light: key };
+    if (!vt.pend) vt.pend = { els: [], light: key, i, sk };
     vt.pend.els.push(hit, dot);
+    // How many dots this lock should show lit once every tap so far is answered (vtPaint holds the faint ones till then).
+    vt.pend.want = slide.querySelectorAll('.vt-ldots i.is-on, .vt-ldots i.is-pending').length;
     vtSend('light', { i, c: hit.dataset.c });
   }
 }
@@ -572,7 +585,15 @@ function vtPaint(state, el) {
   const mine = vtMine(state);
   const side = mine ? mine.side : null;
   const locks = vtMyLocks(state);
-  if (vt.pend && vt.pend.at && vt.pend.at !== state) vtUnpend();
+  if (vt.pend && vt.pend.at && vt.pend.at !== state) {
+    // Quick taps on a light: the first tap's answer must not put out the faint dot of the second (a
+    // blink). Held while the lock's count is on its way to them; a wrong colour (back to 0), another
+    // safe or the end of play lets go.
+    const p = vt.pend;
+    const lk = p.light ? locks.find((l) => l.i === p.i) : null;
+    const n = lk ? (lk.prog || {}).n || 0 : 0;
+    if (!(lk && p.sk === vtSafeKey(state) && s.phase === 'play' && n > 0 && n < (p.want || 0))) vtUnpend();
+  }
   // The title: the level, or which safe of the set.
   const lvl = root.querySelector('[data-vt-lvl]');
   if (lvl) {
@@ -614,7 +635,21 @@ function vtPaint(state, el) {
     const lock = locks.find((l) => l.i === cur) || locks[0];
     const armed = vt.arm && vt.arm.key.indexOf(sk + '|') === 0 ? vt.arm.w : -1;
     const sig = [sk, locks.map((l) => l.i + ':' + JSON.stringify(l.prog)).join(';'), side.open.join(','), cur, armed, s.phase === 'play', vtKeysOf(state, mine.key), appState.lang, vtL()].join('|');
-    if (vtBox(stageBox, sig, vtStageHtml(state, mine, locks))) vt.lampAt = 0;
+    if (vtBox(stageBox, sig, vtStageHtml(state, mine, locks))) {
+      vt.lampAt = 0;
+      // A light's dots still on their way, lit faint again on the new stage.
+      const p = vt.pend;
+      const slide = p && p.light && p.sk === sk ? stageBox.querySelector(`[data-vt-i="${p.i}"]`) : null;
+      if (slide) {
+        const lk = locks.find((l) => l.i === p.i);
+        const n = lk ? (lk.prog || {}).n || 0 : 0;
+        slide.querySelectorAll('.vt-ldots i').forEach((dot, k) => {
+          if (k < n || k >= p.want) return;
+          dot.classList.add('is-pending'); dot.style.background = '#1f9d55'; dot.style.opacity = '0.5';
+          p.els.push(dot);
+        });
+      }
+    }
   }
   // The notebook's page: the lights' column follows the mistakes.
   const bookBox = root.querySelector('[data-vt-bookbox]');
@@ -757,6 +792,13 @@ function vtFrame() {
   const now = vtNow();
   const t = vtT();
   const mine = vtMine(st);
+  // The candles light at startAt and the phase turns when the server's alarm runs, a moment later:
+  // the locks answer from startAt (vtTap; the server turns the phase on such a move), so the wait ends here.
+  if (s.phase === 'ready' && s.startAt && now >= s.startAt) {
+    el.querySelectorAll('[data-vt-root].is-wait, [data-vt-tv].is-wait').forEach((n) => n.classList.remove('is-wait'));
+    const res = el.querySelector('[data-vt-res][data-phase="ready"]');
+    if (res && !res.hidden) res.hidden = true;
+  }
   // Each candle (a phone shows its side's; the TV each side's).
   el.querySelectorAll('[data-vt-side]').forEach((box) => vtCandlePaint(box, (s.sides || {})[box.dataset.vtSide], now));
   const cd = el.querySelector('[data-vt-cd]');
@@ -1196,13 +1238,18 @@ function vtLineHtml(state) {
   return `<div class="vt-line vt-line--${Math.min(10, cards.length)}">${cards.map((c, n) => `<div class="vt-pg${c.op ? ' is-op' : ''}${s.way === 'teams' ? ' vt-pg--' + c.key : ''}" style="--r:${tilt[n % tilt.length]}deg;--d:${(-n * 0.6).toFixed(1)}s"><b>${escapeHTML(c.name)}</b><span>${escapeHTML(c.what)}</span></div>`).join('')}${keyHtml}</div>`;
 }
 
+/** This screen joined mid-game, so the server sends it no screen slice yet (room.js's late gate). */
+const vtTvLate = (state) => !!((state.screens || []).find((x) => x.id === Room.me) || {}).late;
+
 function vtTvHtml(state, t) {
   const s = state.shared || {};
   if (s.phase === 'gameover' && !(s.settings && s.settings.win === 'set')) return vtShelvesTvHtml(state);
   if (s.phase === 'gameover') return `<div class="vt-tv vt-tv--over" data-vt-tv>${vtAtticSvg()}<div class="vt-tv__over${s.settings && s.settings.win === 'set' ? ' vt-tv__over--board' : ''}">${vtOverHtml(state, true)}</div></div>`;
   const teams = s.way === 'teams';
   const mode = s.settings.mistakes === 'time' ? t.vt_mis_time : t.vt_mis_strikes;
-  const title = `<div class="vt-ttl"><b data-vt-lvl></b><small>${escapeHTML(t['vt_way_' + s.way])} · ${escapeHTML(mode)}</small></div>`;
+  // A screen that joined mid-game is shown no locks until the next safe (the owner's D4): its title's line says why.
+  const late = s.tvOpens && vtTvLate(state);
+  const title = `<div class="vt-ttl"><b data-vt-lvl></b><small>${late ? escapeHTML(t.vt_tv_late) : `${escapeHTML(t['vt_way_' + s.way])} · ${escapeHTML(mode)}`}</small></div>`;
   let middle;
   if (teams) {
     middle = `<div class="vt-tteam vt-tteam--a"><div class="vt-trib vt-trib--a" data-vt-trib="a"></div>${vtTvChestHtml(state, 'a', 'vt-tch--s')}</div>
@@ -1228,7 +1275,7 @@ TV_GAMES.vault = {
     const s = state.shared || {};
     const holders = Object.keys(s.sides || {}).map((k) => k + ':' + (s.sides[k].opener || '') + ':' + JSON.stringify(s.sides[k].holders)).join('|');
     return ['vault', roomDealKey(state), s.safeNo, s.phase === 'gameover', s.tvOpens, holders, (s.locks || []).map((l) => l.k).join(','), s.serial, JSON.stringify(s.keys || {}),
-      state.youAreHost, appState.lang, vtL(), s.phase === 'gameover' ? JSON.stringify(s.board || []) + s.levelsWon + ':' + s.best + ':' + !!s.newBest + ':' + (s.why || '') : ''].join('|');
+      state.youAreHost, appState.lang, vtL(), vtTvLate(state), s.phase === 'gameover' ? JSON.stringify(s.board || []) + s.levelsWon + ':' + s.best + ':' + !!s.newBest + ':' + (s.why || '') : ''].join('|');
   },
   frame(state, t) { return vtTvHtml(state, t); },
   after(state, rebuilt) {

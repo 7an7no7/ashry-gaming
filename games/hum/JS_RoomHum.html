@@ -202,6 +202,8 @@ function dndClipFailed(token) {
   const key = dndSongKey(st);
   if (dnd.reported === key) return;
   dnd.reported = key;
+  // The round has used its 3 songs dealt again (HUM_REDEALS, RoomHum.js): the server keeps this one, so no «جايبين غيرها» (HH3).
+  if ((s.redeals || 0) >= 3) { showToast(dndT(s.mode === 'hum' ? 'dnd_broken_hum' : 'dnd_broken_mine'), 'info'); return; }
   showToast(dndT(s.mode === 'listen' && s.phase !== 'count' ? 'dnd_broken_mine' : 'dnd_broken'), 'info');
   roomAct('broken', { deal: s.deal });
 }
@@ -300,7 +302,12 @@ function dndPlayToken(token, clockOnly) {
     if (p && p.catch) p.catch(() => { dnd.cur = null; });
   };
   if (dnd.blob && dnd.blob.token === token) go();
-  else dndLoad(token).then(go).catch(() => {});
+  // A clip that won't load says so (the playlist, «اسمعها تاني»): a ▶ that does nothing looks broken (HH4).
+  else dndLoad(token).then(go).catch(() => {
+    // dndClipFailed already speaks during a round's song; here only where it stays quiet (the reveal, the playlist).
+    const s = ((Room.state || {}).shared) || {};
+    if (['listen', 'count', 'type'].indexOf(s.phase) === -1 || (s.right || []).length) showToast(dndT('dnd_clip_dead'), 'info');
+  });
 }
 
 /** «سمّع»: the windows (server time) when the clip plays by itself, each from its start. */
@@ -648,7 +655,10 @@ function dndEnvelope(i) {
   if (!st || (st.shared || {}).phase !== 'listen' || !st.shared.envelope) return;
   haptic('medium');
   document.querySelectorAll('#view-room-hum .dnd-envs .dnd-ch').forEach((b, k) => { b.disabled = true; b.classList.toggle('is-picked', k === i); });
-  roomAct('envelope', { deal: st.shared.deal, i });
+  // Not taken (a timeout, a lost socket): the envelopes are given back, or the clock picks one for them (HH2).
+  roomAct('envelope', { deal: st.shared.deal, i }).then(ok => {
+    if (!ok) document.querySelectorAll('#view-room-hum .dnd-envs .dnd-ch').forEach(b => { b.disabled = false; b.classList.remove('is-picked'); });
+  });
 }
 
 function dndHeard() {
@@ -680,7 +690,10 @@ function dndPick(i) {
   if (!st || (st.shared || {}).phase !== 'choices') return;
   haptic('light');
   document.querySelectorAll('#view-room-hum .dnd-ch').forEach((b, k) => { b.disabled = true; b.classList.toggle('is-picked', k === i); });
-  roomAct('pick', { deal: st.shared.deal, i });
+  // Not taken: the four choices are given back (HH2).
+  roomAct('pick', { deal: st.shared.deal, i }).then(ok => {
+    if (!ok) document.querySelectorAll('#view-room-hum .dnd-ch').forEach(b => { b.disabled = false; b.classList.remove('is-picked'); });
+  });
 }
 
 /* --- painting in place: the crowd's signs, the slots, the bulbs, the clock, the stamp --- */

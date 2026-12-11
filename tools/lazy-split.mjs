@@ -360,7 +360,7 @@ export const SHELL_USES_OK = {
   JS_2048: 'g2048State',
   JS_RoomMission: 'missionLobbyHtml missionOpenSetup missionSync missionTvSig missionTvBoardHtml',
   JS_RoomProgram: 'progOpenBuilder progPaintPill progInterlude progRender progTvSig progTvFrame progTvAfter',
-  JS_WhoAmI: 'WHOAMI_DB matchCategoryKey',
+  JS_WhoAmI: 'WHOAMI_DB matchCategoryKey paintWhoAmISetup',   // paintWhoAmISetup: behind typeof, only on setup-whoami (12 Dec 2026)
   JS_RoomCodenames: 'cnClockText CN_TEAM_LABEL CN_UNLIMITED CN_COVER cnLog refreshCodenamesHostTools CN_CONFETTI',
   JS_RoomTrivia: 'triviaRevealPlan startTriviaClock stopTriviaClock triviaRevealRun',
   JS_RoomDraw: 'drawHintHtml resetDrawSurface bindDrawSurface paintStrokes paintGuessList drawPaintCategory startDrawClock stopDrawClock',

@@ -227,8 +227,19 @@ function playDaily(id) {
   soloHubReturn = true;
   soloHubGame = id;
   if (typeof rememberRecent === 'function') rememberRecent(id);
-  dailyMarkStarted(id);
+  // Stamped only once the daily is really dealt: a «تبدأ لعبة جديدة؟» cancelled left the
+  // row saying «كمّل» after a reload (the stamp is the first paint's hint).
+  const dealt = () => {
+    const s = SOLO_GAMES[id] && SOLO_GAMES[id].state ? SOLO_GAMES[id].state() : null;
+    if (s && s.daily === soloRealToday()) dailyMarkStarted(id);
+  };
   g.start();
+  dealt();
+  const confirm = document.getElementById('custom-confirm-modal');
+  if (confirm && !confirm.classList.contains('hidden') && typeof confirmCallback === 'function') {
+    const yes = confirmCallback;
+    confirmCallback = () => { yes(); dealt(); };
+  }
 }
 
 function shareDaily() {

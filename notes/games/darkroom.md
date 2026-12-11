@@ -207,3 +207,5 @@ id `darkroom` everywhere (`room-darkroom`, `ROOM_GAMES.darkroom`,
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+**The audit of 11 Dec 2026.** The joystick's walk is judged by when each square was entered: `darkAdvance` returns the entry times (`ats`) and `darkArrive` checks a moving trap on every tick the mover was in that square, not where it is when the message arrives (up to 0.35 s later). A screen that joins mid-game sees the map from the next level (`roomScreensCatchUp` in `darkStartLevel`, the owner's D4); until then its foot line says so (`dk_tv_late`). A phone stays at 30 fps only for the lenses it still eases (the guides now, never on the mover's phone).

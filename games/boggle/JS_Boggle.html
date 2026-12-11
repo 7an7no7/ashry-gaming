@@ -130,7 +130,7 @@ const BOGGLE_CSS = `
 @keyframes bgl-flip { from { opacity: 0; transform: rotateX(90deg) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bgl-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 /* The TV: the tray big in the middle, everyone's count either side, the clock in the corner. */
-.bgl-tv { display: flex; flex-direction: column; gap: 2.5vmin; height: 100%; min-height: 0; }
+.bgl-tv { display: flex; flex-direction: column; gap: 2.5vmin; height: 100%; min-height: 0; --bgl-die: #f7f3e8; --bgl-die-ink: #1b1d2e; --bgl-die-edge: #b9ad8f; }
 .bgl-tv__top { display: flex; align-items: center; gap: 2vmin; }
 .bgl-mark { display: grid; grid-template-columns: 1fr 1fr; gap: .5vmin; width: 8vmin; height: 8vmin; flex: none; }
 .bgl-mark i { font-style: normal; display: grid; place-items: center; border-radius: 1vmin; background: var(--accent); color: var(--accent-on); font-weight: 900; font-size: 2.6vmin; }
@@ -141,7 +141,7 @@ const BOGGLE_CSS = `
 .bgl-tv__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4vmin; min-height: 0; }
 .bgl-tv .bgl-tray { width: min(64vmin, 46vw); max-width: none; padding: 1.6vmin; border-radius: 3vmin; }
 .bgl-tv .bgl-grid { gap: 1.6vmin; }
-.bgl-tv .bgl-tile { border-radius: 2.4vmin; background: #f7f3e8; color: #1b1d2e; font-size: 8vmin; box-shadow: 0 1vmin 0 #b9ad8f, 0 2vmin 3vmin -1vmin rgba(0,0,0,.6); cursor: default; }
+.bgl-tv .bgl-tile { border-radius: 2.4vmin; background: var(--bgl-die); color: var(--bgl-die-ink); font-size: 8vmin; box-shadow: 0 1vmin 0 var(--bgl-die-edge), 0 2vmin 3vmin -1vmin rgba(0,0,0,.6); cursor: default; }
 .bgl-tv .bgl-grid[data-n="5"] .bgl-tile { font-size: 6.4vmin; }
 .bgl-tv__col { display: flex; flex-direction: column; gap: 2vmin; min-width: 0; }
 .bgl-tv__p { display: flex; align-items: center; gap: 2vmin; padding: 1.8vmin 2.2vmin; border-radius: 2.8vmin; background: var(--surface-solid); border: 1px solid var(--border); min-width: 0; }

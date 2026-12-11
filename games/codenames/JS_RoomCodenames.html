@@ -82,6 +82,8 @@ const cnLocal = {
   smPick: null,       // the host is choosing a new spymaster for this team
   clock: null,
   clockKey: null,
+  zeroTimer: null,    // shows «الوقت خلص» at the server's endsAt (D1)
+  endedFor: null,     // the endsAt already announced as over
   appliedFor: null,   // the room this host's remembered options were sent to
   turnKey: null       // the turn and clue `pending` was picked for
 };
@@ -685,13 +687,26 @@ function paintCodenamesTimer(endsAt) {
 
 /** Only draws the countdown: the server passes the turn when it runs out. */
 function startCodenamesClock(endsAt) {
+  // The end shown at the server's endsAt (the owner, D1), not on the clock's next
+  // whole-second step, and kept: a state in the server's grace repaints nothing.
+  const showUp = () => {
+    cnLocal.endedFor = endsAt;
+    const st = Room.state;
+    const el = document.getElementById('cn-timer');
+    if (el && st && st.game === 'codenames' && st.shared.endsAt === endsAt && !st.shared.winner) {
+      el.textContent = '⏱️ ' + (TRANSLATIONS[appState.lang].cn_time_up || '');
+    }
+  };
+  if (cnLocal.endedFor === endsAt) { showUp(); return; }
   paintCodenamesTimer(endsAt);
   if (cnLocal.clockKey === endsAt && cnLocal.clock && cnLocal.clock.isRunning()) return;
   stopCodenamesClock();
   cnLocal.clockKey = endsAt;
+  cnLocal.zeroTimer = setTimeout(showUp, Math.max(0, endsAt - roomServerNow()));
   cnLocal.clock = createClock({
     seconds: Math.max(0, Math.ceil((endsAt - roomServerNow()) / 1000)),
     onTick: () => {
+      if (cnLocal.endedFor === endsAt) return;
       const left = paintCodenamesTimer(endsAt);
       // Only while the board is what this phone shows: the hidden view keeps its timer element.
       const st = Room.state;
@@ -700,17 +715,15 @@ function startCodenamesClock(endsAt) {
     onEnd: () => {
       cnLocal.clock = null;
       // The end shown at this phone's 0, not when the server passes the turn a moment later.
-      const st = Room.state;
-      const el = document.getElementById('cn-timer');
-      if (el && st && st.game === 'codenames' && st.shared.endsAt === endsAt && !st.shared.winner) {
-        el.textContent = '⏱️ ' + (TRANSLATIONS[appState.lang].cn_time_up || '');
-      }
+      showUp();
     }
   });
 }
 
 function stopCodenamesClock() {
   if (cnLocal.clock) cnLocal.clock.stop();
+  clearTimeout(cnLocal.zeroTimer);
+  cnLocal.zeroTimer = null;
   cnLocal.clock = null;
   cnLocal.clockKey = null;
 }

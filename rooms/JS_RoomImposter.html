@@ -526,7 +526,8 @@ async function roomAct(action, payload) {
     await Room.act(action, payload || {});
     return true;
   } catch (err) {
-    if (!err.quiet) showToast(err.message || 'تعذر تنفيذ الإجراء', 'error');
+    // unsure: no answer in time, the move may still land (Room.act); the next state decides.
+    if (!err.quiet && !err.unsure) showToast(err.message || 'تعذر تنفيذ الإجراء', 'error');
     return false;
   }
 }
@@ -552,7 +553,10 @@ function roomActPress(btn, action, payload) {
       btn.removeAttribute('aria-busy');
       btn.style.pointerEvents = btn.style.transform = btn.style.opacity = '';
     }
-    if (!ok) pair.forEach((b, i) => { if (b.isConnected) b.disabled = was[i]; });
+    // Refused, or taken with nothing new to draw (شبكة الحروف's same verdict again: no redraw):
+    // while the pressed button is still on the screen, its pair is given back as it was.
+    // A move that was redrawn has replaced these buttons, so nothing here touches the new ones.
+    if (!ok || btn.isConnected) pair.forEach((b, i) => { if (b.isConnected) b.disabled = was[i]; });
     return ok;
   });
 }

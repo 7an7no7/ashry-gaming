@@ -69,7 +69,9 @@ const realNow = Date.now;
 let clock = realNow();
 Date.now = () => clock;
 
-const SCREEN = 'the-screen';   // not 'tv': that is Tuvalu, a country خمّن الدولة can deal
+// not 'tv': that is Tuvalu, a country خمّن الدولة can deal; and not 'the-screen' either: the fold drops
+// a leading "the", so a traced SCREEN in شبكة الحروف matched it as a word found by nobody.
+const SCREEN = 'scr-0x9';
 const ONLINE = { has: () => true };        // every phone connected
 // Each name carries its seat's number, so no name is ever a word a game deals: a word wheel's answers
 // come from every bank (the Stop names included), and هنا in players.4.name once read as its solution.
@@ -79,6 +81,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 /* --- finding a value in a view --------------------------------------------------- */
 
 const fold = (x) => (typeof x === 'string' ? normaliseClue(x) : x);
+
+/** A place {x, y} written in a view's JSON, whole: "x":3,"y":4 must not match inside "y":45 or "y":4.5. */
+const xyIn = (o, text) => new RegExp('"x":' + String(o.x).replace('.', '\\.') + ',"y":' + String(o.y).replace('.', '\\.') + '(?![\\d.])').test(text);
 
 /** Every key and primitive in a view, once, so each probe is a lookup. */
 const indexView = (view) => {
@@ -645,6 +650,18 @@ const PROBES = {
         return hasKey(view.shared, 'hands') || hasKey(view.shared, 'cards') ? 'shared.cards' : null;
       }));
     }
+    // No number still held by another phone anywhere in shared (the counters and the clocks aside):
+    // the probe above only looked for a key named hands or cards.
+    out.push(probe('no held number anywhere in shared', room.players.length && room.shared && room.shared.phase === 'play', (view, pid) => {
+      const held = new Set(Object.keys(room.secrets).filter((id) => id !== pid).flatMap((id) => (room.secrets[id] || {}).cards || []));
+      const SKIP = new Set(['level', 'maxLevel', 'lives', 'livesMax', 'lostSeq', 'seq', 'held', 'v', 'serverNow', 'round']);
+      const walk = (v, k) => (SKIP.has(k) ? null
+        : typeof v === 'number' ? (held.has(v) ? k : null)
+        : v && typeof v === 'object' ? Object.keys(v).map((x) => walk(v[x], Array.isArray(v) ? k : x)).find(Boolean) || null
+        : null);
+      const w = walk(view.shared || {}, '');
+      return w ? 'shared.' + w : null;
+    }));
     return out;
   },
   timeline(room) {
@@ -1248,7 +1265,7 @@ const PROBES = {
       }),
       probe('where a trap is (a near miss, the one that caught the mover) is not public', live && pev.length > 0, (view) => {
         const sh = JSON.stringify(view.shared || {});
-        return pev.some((e) => sh.indexOf('"x":' + e.x + ',"y":' + e.y) !== -1 && e.type) ? 'shared (a trap\'s place)' : null;
+        return pev.some((e) => e.type && xyIn(e, sh)) ? 'shared (a trap\'s place)' : null;
       })
     ];
   },
@@ -1436,7 +1453,7 @@ const PROBES = {
       probe("a ghost's mine only on its own phone", hiding && Object.keys(room.secrets).some(id => (room.secrets[id] || {}).mine), (view, pid) => {
         const text = JSON.stringify(view);
         const other = Object.keys(room.secrets).find(id => id !== pid && room.secrets[id] && room.secrets[id].mine &&
-          text.indexOf('"x":' + room.secrets[id].mine.x + ',"y":' + room.secrets[id].mine.y) !== -1);
+          xyIn(room.secrets[id].mine, text));
         return other ? 'mine of ' + other : null;
       }),
       // A pickup chosen for this round, and a second beam's aim, are secrets until the reveal.
@@ -1453,7 +1470,7 @@ const PROBES = {
       probe("nobody's spot but your own anywhere in your view", hiding, (view, pid) => {
         const text = JSON.stringify(view.shared || {});
         const other = Object.keys(room.secrets).find(id => id !== pid && room.secrets[id] && (s.alive || []).indexOf(id) !== -1 &&
-          text.indexOf('"x":' + room.secrets[id].x + ',"y":' + room.secrets[id].y) !== -1);
+          xyIn(room.secrets[id], text));
         return other ? 'spot of ' + other : null;
       })
     ];
@@ -1497,7 +1514,9 @@ const PROBES = {
           if (id === pid) continue;
           for (const w of lists[id]) {
             if (mine.has(w.f)) continue;
-            const hit = idx.find(w.f, { except: ['you.last'] }) || idx.find(w.w, { except: ['you.last'] });
+            // The chat ("started"), the names and the screens are public strings a traced word can equal.
+            const pub = ['you.last', 'chat', 'screens', 'players'];
+            const hit = idx.find(w.f, { except: pub }) || idx.find(w.w, { except: pub });
             if (hit) return hit + ' (' + id + "'s)";
           }
         }
@@ -1549,6 +1568,17 @@ const report = new Map();     // game -> { moves, probes: Map(name -> checked), 
 let failed = 0;
 
 const viewersOf = (room) => room.players.map((p) => p.id).concat((room.screens || []).map((s) => s.id));
+
+/** A phone leaving, scanned on a copy: the run goes on from the room as it was, every seat still in. */
+const scanLeave = (T, pid) => {
+  const keep = T.room;
+  const next = structuredClone(keep);
+  next.players = next.players.filter((p) => p.id !== pid);
+  roomPlayerLeft(next, pid, 'X');
+  T.room = next;
+  scan(T, 'left');
+  T.room = keep;
+};
 
 const scan = (T, after) => {
   const room = T.room;
@@ -2211,6 +2241,13 @@ const DRIVERS = {
       const s = S(T);
       if (s.phase === 'levelDone') { must(T, T.host, 'nextLevel'); continue; }
       if (s.phase !== 'play') break;
+      // Once a card is down, the third phone leaves with cards still in hand: the step after a leave is scanned too.
+      if ((s.pile || []).length && T.ids.indexOf('p3') !== -1 && ((T.room.secrets.p3 || {}).cards || []).length) {
+        T.room.players = T.room.players.filter((p) => p.id !== 'p3');
+        const next = structuredClone(T.room); roomPlayerLeft(next, 'p3', 'X'); T.room = next; scan(T, 'left');
+        T.ids = T.ids.filter((id) => id !== 'p3');
+        continue;
+      }
       const holding = T.ids.filter((id) => ((T.room.secrets[id] || {}).cards || []).length);
       if (!holding.length) break;
       // In order most of the time; now and then out of order, which turns cards face up.
@@ -3326,6 +3363,7 @@ const DRIVERS = {
     must(T, T.ids[1], 'send', { round: 1, steps: [[0, '+', 1]], pick: 6 });
     must(T, T.ids[2], 'send', { round: 1, steps: [[2, '*', 3]], pick: 6 });
     if (act(T, T.ids[3], 'send', { round: 1, steps: [[0, '+', 0]], pick: 6 })) return false;   // a number used twice
+    scanLeave(T, T.ids[2]);   // a phone that sent its steps leaves mid-round (on a copy)
     const way = T.room._hesba.way;
     must(T, T.host, 'send', { round: 1, steps: stepsOf(S(T).nums, way), pick: 6 + way.length - 1 });
     if (S(T).phase !== 'reveal' || S(T).result.winners[0] !== T.host) return false;
@@ -3398,6 +3436,7 @@ const DRIVERS = {
     const voted = play('done');
     if (voted) {
       if (S(T).phase !== 'judge') return false;
+      scanLeave(T, 'p3');   // the word's own finder leaves during the vote (on a copy)
       const it = S(T).judge.items[0];
       ['p1', 'p2', 'p4'].forEach((pid, i) => must(T, pid, 'judge', { round: S(T).round, f: it.f, by: it.by, yes: i !== 1 }));
     }

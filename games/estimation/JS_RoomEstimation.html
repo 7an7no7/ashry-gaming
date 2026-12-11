@@ -39,7 +39,7 @@ const esWide = () => window.innerWidth > window.innerHeight;
 const esDir = () => (appState.lang === 'en' ? 'ltr' : 'rtl');
 
 const esLocal = { card: null, bidN: null, bidS: null, callN: null, pickKey: '', clock: null, clockKey: null, turnMine: false,
-  handInView: '', shownHand: null, shownKey: '', lastOpen: false, sheetOpen: false, hideTrickNo: '' };
+  handInView: '', shownHand: null, shownKey: '', lastOpen: false, sheetOpen: false, hideTrickNo: '', hideTrickAt: null };
 const esFx = Object.assign(pcFx(), { tvSig: '', tvDrawn: '', tvEnding: false, tvState: null });
 
 /* --- the host's options -------------------------------------------------------------- */
@@ -124,7 +124,10 @@ function esAct(btn, action, extra) {
   if (btn && 'disabled' in btn) btn.disabled = true;
   haptic('light');
   const s = esShared(st);
-  roomAct(action, Object.assign({ seq: s.turnSeq, deal: s.deal, round: s.round }, extra || {}));
+  // Refused, timed out or the socket lost: the button comes back (the host box is only rewritten
+  // when its markup changes, so nothing else would re-enable it).
+  Promise.resolve(roomAct(action, Object.assign({ seq: s.turnSeq, deal: s.deal, round: s.round }, extra || {})))
+    .then(ok => { if (!ok && btn && 'disabled' in btn && btn.isConnected) btn.disabled = false; });
 }
 
 function esRedraw() {
@@ -745,6 +748,7 @@ ROOM_GAMES.estimation = {
       esRefreshInPlace(el, state, false);
       return;
     }
+    esMarkGathered(s);
     const local = [esLocal.card || '', esLocal.bidN || '', esLocal.bidS || '', esLocal.callN === null ? '' : esLocal.callN, esLocal.lastOpen, esLocal.sheetOpen,
       esLocal.hideTrickNo, state.youAreHost, appState.lang].join('|');
     const handWas = esLocal.shownKey === state.code + '|' + (s.deal || '') ? esLocal.shownHand : null;
@@ -886,6 +890,15 @@ function esOwnMoveWaiting(state) {
   return (s.events || []).some(e => e && (Number(e.seq) || 0) > esFx.lastSeq && e.k === k && ES_OWN_MOVES.indexOf(e.type) !== -1);
 }
 
+/** On the result no table is drawn: its last trick counts as gathered before the frame's signature is
+ * taken. Marked after the frame was drawn, it changed the signature and the next push rebuilt the
+ * result, cutting (on the TV replaying) its count-up. */
+function esMarkGathered(s) {
+  const lt = s.lastTrick;
+  if (!lt || (s.trick || []).length || ['dash', 'bid', 'call', 'play'].indexOf(s.phase) !== -1) return;
+  esLocal.hideTrickNo = [s.deal, lt.no].join('|');
+}
+
 function esAfterDraw(root, state, handWas) {
   const s = esShared(state);
   const evs = pcEventsToPlay(esFx, state);
@@ -896,8 +909,25 @@ function esAfterDraw(root, state, handWas) {
     const lt = s.lastTrick;
     const no = lt ? [s.deal, lt.no].join('|') : '';
     if (lt && !(s.trick || []).length && esLocal.hideTrickNo !== no) {
-      esLocal.hideTrickNo = no;
-      pcDeferRedraw(esFx, 'estimation');
+      const hide = () => {
+        if (esLocal.hideTrickNo === no) return;
+        esLocal.hideTrickNo = no;
+        pcDeferRedraw(esFx, 'estimation');
+      };
+      const held = esLocal.hideTrickAt;
+      if (['dash', 'bid', 'call', 'play'].indexOf(s.phase) === -1) {
+        // No table is drawn on the result: mark it without a redraw, which cut the result's count-up.
+        esLocal.hideTrickNo = no;
+      } else if (!quiet) {
+        // Motion off (or too many events to fly): the fourth card and who took the trick stay
+        // a beat, on the phones and the TV, instead of leaving the table 40 ms after drawn.
+        esLocal.hideTrickAt = { no: no, at: Date.now() + 1300 };
+        esFx.timers.push(setTimeout(hide, 1300));
+      } else if (held && held.no === no && Date.now() < held.at) {
+        esFx.timers.push(setTimeout(hide, held.at - Date.now()));   // still held: armed again, in case its timer was cleared
+      } else {
+        hide();
+      }
     }
     if (quiet) return;
   }
@@ -1103,6 +1133,7 @@ TV_GAMES.estimation = {
       if (esFx.busyUntil > Date.now()) { pcDeferRedraw(esFx, 'estimation'); return esFx.tvDrawn || (esFx.tvSig + '|' + esLocal.hideTrickNo); }
       if (view && esPlayEnding(view, state)) { esFx.tvEnding = true; pcDeferRedraw(esFx, 'estimation'); return esFx.tvDrawn || (esFx.tvSig + '|' + esLocal.hideTrickNo); }
     }
+    esMarkGathered(esShared(state));
     return cur + '|' + esLocal.hideTrickNo;
   },
   frame(state, t) {

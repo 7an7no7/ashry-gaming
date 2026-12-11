@@ -149,6 +149,11 @@ body.dark .home-start__cards > .start-card--screen { background-image: none; }
 @media (min-width: 1280px) {
   .home-start__cards.home-start__cards--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* The ▶ pulled up beside a game card's short meta line (below) sat on this card's
+   two-line description: it goes under it here, and the title wraps evenly
+   («اعرض غرفة» not left alone as «غرفة»). */
+.start-card--screen .start-card__go { margin-top: var(--sp-2); }
+.start-card--screen .start-card__title { text-wrap: balance; }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
   .home-start__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .start-card { flex-direction: column; align-items: flex-start; min-height: 0; }
@@ -1018,6 +1023,11 @@ body.dark .home-start { background: linear-gradient(150deg, #5b21b6 0%, #4c1d95 
   .section.has-more .section__all { display: inline-flex; }
   .is-searching .section__all { display: none; }
 }
+/* «مع بعض» draws ~70 posters in its shelves, most of them off to the side: their style
+   and layout was most of the 0.4 s the tab took to open on a mid-range phone (the audit
+   of 11 Dec 2026, PF1). Off screen they are skipped until scrolled to; the size held
+   for them is the poster's, and the column's width comes from the shelf anyway. */
+#view-together .gcard-grid--shelf > .gcard { content-visibility: auto; contain-intrinsic-size: auto 9.5rem auto 12.75rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .nav-room__btn, .home-feat__btn { transition: none; }

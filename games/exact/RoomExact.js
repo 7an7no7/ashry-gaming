@@ -43,14 +43,17 @@ const EXACT_OVER_MS = 4200;      // the last spill before the end
  * When the next order comes after a verdict (the owner, 8 Oct 2026: felt slow - it was a flat 3.6 s / 5.4 s):
  * when the phones' moments end (JS_RoomExact.html's exReveal: the hands slam down at a gap each from 0.35 s,
  * 0.7 s for the trap, the verdict 0.38 s after the last, each wrong hand 0.32 s, the food 0.6 s after) plus
- * a beat of 1.2 s to read it; never longer than it was.
+ * a beat of 1.2 s to read it; never longer than it was (3.6 s / 5.4 s), except 0.32 s more for each
+ * wrong hand past eight, so the spill still plays (the audit of 11 Dec 2026).
  */
 const exactNextMs = (res, kind) => {
   const n = (res.presses || []).length;
   const gap = n ? Math.min(230, 1500 / n) : 0;
   const T = (kind === 'none' ? 700 : 350) + n * gap + 380;
   const bad = Object.keys(res.bad || {}).length;
-  return Math.round(Math.min(res.ok ? EXACT_OK_MS : EXACT_BAD_MS, T + 600 + 320 * bad + 1200));
+  // The cap grows with the wrong hands past eight: with nine or more the spill (T + 600 + 320 per hand)
+  // fell after 5.4 s and the next order came before it and the last bees played.
+  return Math.round(Math.min(res.ok ? EXACT_OK_MS : EXACT_BAD_MS + Math.max(0, bad - 8) * 320, T + 600 + 320 * bad + 1200));
 };
 const EXACT_MAX_EVENTS = 60;     // taps a phone may send in one order
 const EXACT_REFILL_EVERY = 5;    // every 5th level cleared refills a spilt glass

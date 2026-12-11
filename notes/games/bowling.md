@@ -208,3 +208,5 @@ with no shadows. The level lasts the page's life, so the next 3D screen starts t
 `setPixelRatio` (a resize too) asks `threeGfxRatio()`.
 
 **The audit of 7 Oct 2026.** A bowler who leaves goes off `shared.roster` too, so the night no longer gives them the shared first place when the rest tie or one bowler is left.
+
+**The audit of 11 Dec 2026.** A soft push never stalls short of the pins: the ball slows to a walk (1.2 m/s, as after a hit), never to a stop, and `MAX_T` is 12 s (it was 8: a push of 380-400 froze in front of the head pin and scored 0, or was cut with pins still falling). The same `Bowling.js` on the phone, the TV and the server, so they still agree; throws that never slow under 1.2 m/s are unchanged. Solo: the settled lane under the result sheet stops drawing once the ball is in the pit and the camera at rest (`bowlGfxBusy`; it rendered at 60 fps until the player left). Rooms: a throw the server refuses (or a lost connection) puts the lane back and the swipe on at once, not after the 6 s wait.

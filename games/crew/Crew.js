@@ -156,6 +156,9 @@ const crewCleanNight = (input, members, now) => {
   const who = (r) => {
     const name = cleanName(r);
     claim(name, r && byId.has(r.member) ? r.member : (byName.get(crewFold(name)) || null));
+    // A proven link is that member whatever the spelling: a member who left and came back as
+    // احمد after أحمد (both proven) is one member, not a member and a guest.
+    if (r && byId.has(r.member)) return { m: r.member, n: name };
     return { m: decided.get(name), n: name };
   };
   // One row per member (or per folded guest name): someone who left and joined again comes

@@ -196,7 +196,8 @@ function renderRoomTv(state) {
   const game = lobby || prog ? null : (TV_GAMES[state.game] || null);
   const inner = prog ? progTvSig(state) : lobby ? tvLobbySig(state) : (game ? game.sig(state) : state.phase);
   // hostAway: the host's "move on" buttons open to this screen too (roomCanMoveOn); a TV types nothing, so a rebuild costs nothing.
-  const sig = ['tv', state.game || '', state.phase, (state.shared && state.shared.dealId) || '', state.youAreHost, !!state.hostAway, appState.lang, inner].join('#');
+  // The faces' code (its own chunk) arriving after a reload redraws the game's frame too, not only the lobby.
+  const sig = ['tv', state.game || '', state.phase, (state.shared && state.shared.dealId) || '', state.youAreHost, !!state.hostAway, appState.lang, typeof faceSvg === 'function', inner].join('#');
 
   // A laptop host typing the Codenames words, or with a picker open, keeps it:
   // the lobby is rebuilt for every join, and that took the box from under them.
@@ -239,6 +240,16 @@ function renderRoomTv(state) {
     tvClock(null);
     if (rebuilt) renderJoinQR('tv-qr', roomJoinUrl(state.code));
     tvHubFit();
+    // A TV host's «⚙️ خيارات أكتر» says what is folded in it, as the phone's does.
+    if (typeof lobbyOptsSummarise === 'function') {
+      lobbyOptsSummarise(el);
+      if (!el.dataset.sumWatched) {
+        el.dataset.sumWatched = '1';
+        const later = () => setTimeout(() => lobbyOptsSummarise(el), 0);
+        el.addEventListener('change', later);
+        el.addEventListener('click', later);
+      }
+    }
   } else if (game && game.after) {
     game.after(state, rebuilt);
   }
@@ -701,7 +712,7 @@ function tvLobby(state, t) {
       </div>
       <div class="tv-scale">${game && game.lobbyTop ? game.lobbyTop(state, true) : ''}${game && game.lobbyOptions ? game.lobbyOptions(state) : ''}</div>
       ${roomBotControlsHtml(state, true)}
-      <div class="tv-actions">${tvBtn(t.start, 'roomStartGame()')}</div>`;
+      <div class="tv-actions">${tvBtn(t.start, 'roomStartGame(this)')}</div>`;
   }
 
   return `
@@ -1422,6 +1433,18 @@ TV_GAMES.whoami = {
   }
 };
 /* --- الجرس ------------------------------------------------------------------ */
+/* The TV host's 🔒 / 🔔: the phase it was drawn for (a stale toggle is dropped by RoomBuzzer.js),
+   and a second tap within 0.7 s ignored - it would land on the redrawn button and undo the first
+   (the phone's bzToggleTap lives in the game's chunk, not the shell). */
+let tvBzToggleAt = 0;
+function tvBzToggle(action) {
+  const now = Date.now();
+  if (now - tvBzToggleAt < 700) return;
+  tvBzToggleAt = now;
+  const s = (Room.state && Room.state.shared) || {};
+  roomAct(action, { phase: s.phase });
+}
+
 TV_GAMES.buzzer = {
   sig(state) {
     const s = state.shared || {};
@@ -1445,7 +1468,7 @@ TV_GAMES.buzzer = {
     const host = !state.youAreHost ? '' : `
       <div class="tv-actions">
         ${first ? tvBtn('✅ ' + (t.bz_correct || ''), `roomActPress(this, 'correct', { id: '${jsStringAttr(first.id)}' })`, 'success') + tvBtn('❌ ' + (t.bz_wrong || ''), `roomActPress(this, 'wrong', { id: '${jsStringAttr(first.id)}', penalty: buzzerPenalty() })`, 'danger-soft') : ''}
-        ${tvBtn(armed ? '🔒 ' + (t.bz_lock || '') : '🔔 ' + (t.bz_arm || ''), armed ? "roomAct('lock')" : "roomAct('arm')", 'secondary')}
+        ${tvBtn(armed ? '🔒 ' + (t.bz_lock || '') : '🔔 ' + (t.bz_arm || ''), armed ? "tvBzToggle('lock')" : "tvBzToggle('arm')", 'secondary')}
         ${s.quiz && !s.quiz.done ? (typeof s.quiz.answer === 'number' ? '' : tvBtn(t.bz_quiz_reveal || '', `roomAct('quizReveal', { n: ${s.quiz.n} })`, 'secondary')) + tvBtn(t.bz_quiz_next || '', `roomAct('quizNext', { n: ${s.quiz.n} })`, 'primary') : ''}
         ${s.quiz && s.quiz.done ? tvBtn('↺ ' + (t.bz_quiz_again || ''), "roomAct('playAgain')", 'primary') : ''}
         ${typeof bzUndoHtml === 'function' ? bzUndoHtml(state, t, true) : ''}

@@ -20,7 +20,7 @@ const msn = {
   code: '', feedSeen: null, noSeen: {}, wonSeen: 0, bustSeen: 0, catchSeen: 0, giftSeen: 0,
   asking: null, askQueue: [], askTimer: null, calmRuns: 0,
   mode: '', sig: '', hold: false, typeTimer: null, catchOpen: false, catchPick: '', tick: null,
-  setup: null, revealShown: '', tvTickerTimer: null, tvRevealKey: '', tvRevealClosed: ''
+  setup: null, revealShown: '', tvTickerTimer: null, tvRevealKey: ''
 };
 const MISSION_PLACE_ICON = { home: '🏠', cafe: '☕', out: '🚗', any: '💬' };
 const MISSION_SEEN_KEY = 'ashryMissionSeen_v1';
@@ -845,7 +845,7 @@ function missionTvSync(state) {
   if (m && m.gift) msn.giftSeen = Math.max(msn.giftSeen || 0, m.gift.seq);
   // The reveal on the cork board: in the lobby (not over a game being played), until the host closes it.
   const key = m && m.phase === 'reveal' && m.reveal ? state.code + '|' + m.reveal.at : '';
-  const show = key && state.phase === 'lobby' && msn.tvRevealClosed !== key;
+  const show = key && state.phase === 'lobby';
   const old = document.getElementById('msn-tv-reveal');
   if (!show) { if (old) old.remove(); msn.tvRevealKey = ''; return; }
   if (old && msn.tvRevealKey === key + '|' + state.youAreHost) return;
@@ -861,9 +861,10 @@ function missionTvSync(state) {
   // 1500 + lines × 800 + 2500 -> (lines − 1) × 800 + 500 + 2000 (the owner, 8 Oct 2026: felt slow).
   const champAt = (typeof motionOff === 'function' && motionOff()) ? 0 : Math.min(12000, lines ? (lines - 1) * 800 + 500 + 2000 : 800);
   setTimeout(() => {
-    const box = document.getElementById('msn-tv-reveal');
-    if (!box) return;
-    box.classList.add('is-champ');
+    // This board's own champion: a board rebuilt meanwhile (the host moved to or from the TV)
+    // runs its own timer, and this one marking it early played tada and confetti twice.
+    if (!el.isConnected || document.getElementById('msn-tv-reveal') !== el) return;
+    el.classList.add('is-champ');
     if (typeof playSound === 'function') playSound('tada');
     if (typeof confetti === 'function' && (m.reveal.champs || []).length) setTimeout(() => confetti({ particleCount: 140, spread: 90, origin: { y: 0.3 } }), 700);
   }, champAt);

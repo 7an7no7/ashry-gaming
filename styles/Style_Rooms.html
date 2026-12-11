@@ -731,7 +731,7 @@ button.skl-hdisc { cursor: pointer; min-width: 44px; min-height: 44px; }
 .snk-chip__who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .snk-chip__name { font-size: 0.78rem; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snk-chip__name small { font-weight: 600; color: var(--text-2); }
-.snk-chip__sq { font-size: 0.72rem; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.snk-chip__sq { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); white-space: nowrap; }
 
 .snk-bar {
   position: sticky; bottom: 0; z-index: 5;
@@ -1970,8 +1970,9 @@ html[dir="rtl"] .wr-fx--sand.is-in { animation-name: wrFxSandR; }
 /* «صندوق الختام» (7 Oct 2026): the eighth cell gold-rimmed with its ×2. */
 .bx-ob { position: relative; }
 .bx-ob.is-x2 { border: 2px solid var(--bx-gold); }
-.bx-ob__x2 { position: absolute; top: -0.55rem; inset-inline-end: -0.5rem; font-style: normal; font-size: 0.62rem; font-weight: 900; line-height: 1; padding: 0.12rem 0.25rem; border-radius: 0.4rem; background: var(--bx-gold); color: var(--bx-ink); }
-.bx-tv .bx-ob__x2 { font-size: 1.5vmin; top: -1.2vmin; }
+.bx-ob__x2 { position: absolute; top: -0.55rem; inset-inline-end: -0.5rem; font-style: normal; font-size: var(--fs-xs); font-weight: 900; line-height: 1; padding: 0.12rem 0.25rem; border-radius: 0.4rem; background: var(--bx-gold); color: var(--bx-ink); }
+/* The only sign the last box counts double: never under the 12px floor (BW7). */
+.bx-tv .bx-ob__x2 { font-size: max(var(--fs-xs), 1.5vmin); top: -1.2vmin; }
 .bx-fin { width: 100%; text-align: center; padding: 0.45rem 0.8rem; border-radius: var(--r-lg); font-family: var(--font-display); font-weight: 900; color: var(--bx-ink); background: linear-gradient(#ffe07a, var(--bx-gold-2)); animation: bx-fin 1.2s ease-in-out infinite alternate; }
 @keyframes bx-fin { to { transform: scale(1.03); } }
 /* «تأمين»: a switch-like card under the bid. */

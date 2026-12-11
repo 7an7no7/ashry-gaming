@@ -544,6 +544,9 @@
     if (idx !== -1) m.turnIndex = idx;
     m.verdict = null;
     haptic('light');
+    // The letter's writer may be a monkey by now (a swap): a monkey can't type, so the
+    // turn goes on to the next player who can, as a flip does.
+    if (m.players[m.turnIndex] && m.players[m.turnIndex].isMonkey) { nextTurn(); return; }
     renderMonkeyBoard();
     startTimer();
   }

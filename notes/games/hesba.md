@@ -25,18 +25,30 @@ of the sheet https://claude.ai/artifact/LtDnAyWLkZExt5yxDBpxMH (its mock: notes/
   cards). A target is never a dealt number nor one step away (that is no puzzle).
 - **Subtraction and division go the way that works**: 3 − 8 is taken as 8 − 3 (and 4 ÷ 12 as 12 ÷ 4);
   a step with no whole answer either way (7 ÷ 2, 5 − 5) shakes the tile with «الخطوة دي مش بتطلع رقم
-  صحيح». The second tile flies into the first; the new tile takes the first one's place.
+  صحيح». The second tile flies into the first; the new tile takes the first one's place. A + or ×
+  past 1,000,000 (the cap every side keeps) says «الرقم كده كبر قوي» instead (11 Dec 2026, N7).
 - **«أقرب»** is the closest number made or dealt so far (any of them, even one merged away since:
   it was reached); «ابعت N» / «خلاص على N» use it.
 - **Rooms**: a phone may send again and again; the server keeps its closest (an equal one later
   doesn't replace it). A tile hitting the target is sent at once. At the phone's 0:00 its closest is
   sent by itself if it beats what it sent (the server takes answers 1.5 s past the clock for this).
+  The phone's 0:00 is the server's endsAt exactly (a timer to endsAt by `roomServerNow()`, the
+  owner's D1 of 11 Dec 2026), not the clock's next whole second, which ate most of that grace.
+  «✓ بالظبط» shows only while the exact answer is on its way or once the server holds it; a send
+  the network refused gives «ابعت N» back (it used to lock the phone with nothing sent). After 0:00
+  the button says what the server has («بعتّ N»), or «ما بعتش» when nothing arrived.
   A tie at the clock shares the round (each tied player +1). Nobody sent: nobody takes it. The round
   that ends exact shows **the winner's own way** («طريقة منى»); otherwise one the solver found
   («طريقة بالظبط»). The host (or anyone once the host is away 20 s) has «خلّص الجولة» mid-round and
   «الجولة الجاية» after; the last round goes straight to the end (podium, the last way, the board).
   The level is the host's too (lobby: level, round time, rounds; remembered on the host's phone).
-- **The board** is rounds won; exact answers, then the smallest total distance, break a tie.
+- **The board** is rounds won; exact answers, then the smallest total distance, break a tie. A round
+  with no answer adds the target as its distance (sending nothing used to add 0 and rank above a
+  player who tried), and the row's `tie` carries the tie-break to the night's places. Every row is
+  shown (up to 12). A leaver stays on `shared.roster` (the night banks them as played) but leaves
+  the board and the strips; a live round drops their answer, a reveal keeps it. The result keeps the
+  winners' names, the closest number and the way's owner (`names`, `v`, `wayName`), so a winner
+  leaving during the reveal doesn't blank the banner. Sound and confetti play once a result.
 - **Alone («لوحدك»)**: puzzle after puzzle, a minute each (90 s on صعب). Exact scores 10 + 1 for every
   10 s left; 5 off or less 7, 10 off or less 5 (the TV show's scores), more 0. Any puzzle not exact
   costs one of three hearts; the run ends with the hearts. Best = the run's score, per level.
@@ -59,7 +71,7 @@ of the sheet https://claude.ai/artifact/LtDnAyWLkZExt5yxDBpxMH (its mock: notes/
   server replays the steps, takes `pool[pick]`, never a phone's value), `nextRound {round}`,
   `finish {round}`, `playAgain`. Hidden until the round closes: the way (`room._hesba.way`) and every
   phone's steps (`room.secrets[pid]`); public: who sent which number, how far. `shared.result` =
-  { winners, off, exact, way, wayOf, at }; `shared.board` rounds won.
+  { winners, names, v, off, exact, way, wayOf, wayName, at }; `shared.board` rounds won.
 - `JS_HesbaLook.html` - the look and the board shared by every way of playing: the board model
   (`hxBoardNew`, `hxTap`, `hxOp`, `hxUndo`, `hxReset`, `hxBest`), its pieces (target card, tiles,
   operations, the trail of step chips, the ladder of the way), the motion (`hxMergeFx`: a copy of the

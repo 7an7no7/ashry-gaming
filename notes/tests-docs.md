@@ -74,8 +74,12 @@ for another), maps them with `MAP` in `tools/test-changed.mjs`, prints the plan,
 | a one-phone page file `JS_<X>.html` | the screens (and the race room games for the solo puzzles) |
 | `site-worker/`, the icons, `make-og.mjs` | the `site` part |
 | `Faces.js`, `JS_Faces.html` (a player's drawn face) | the `faces` and `core` segments, imposter / witness / guesswho rooms, the screens |
-| the admin and CI-only scripts (`ci-issue`, `weekly-report`, `plays`, `reports`, `compare-styles`, `check-live`, `check-names`, `stop-words`, `export-trivia-bank`, `prove-docs-split`) | the checks only (audit 7 Oct 2026, C3) |
+| the admin and CI-only scripts (`ci-issue`, `weekly-report`, `plays`, `reports`, `compare-styles`, `check-live`, `check-names`, `check-restore`, `stop-words`, `export-trivia-bank`, `prove-docs-split`) | the checks only (audit 7 Oct 2026, C3) |
 | the core (`RoomGames.js`, `rooms-worker/src/`, `JS_Core/Room/RoomTv/...`, `Controller.html`, `Style*.html`, the build and test scripts) or a file the map doesn't know | everything |
+
+A change to the duels' or the tournament's engine (`RoomDuels.js`, `Duels.js`, `RoomTournament.js`,
+`JS_RoomConnect4.html`'s duel helpers) also runs سد الطريق's segment and room game: it is played on
+both (audit of 11 Dec 2026, L1).
 
 The sudoku race tile is in `RACE_GAMES` with the other puzzles (it was the one room
 game no line of the map ever sent to the screen test). `--dry` shows the plan only; `--files=RoomUno.js,JS_Sudoku.html` asks what a change to
@@ -93,7 +97,33 @@ those files would run. A new game adds a line to `MAP` and a segment to `SEGMENT
   `--fs-h1`/`h2`/`h3`, `--accent`, the pad's own `--pad`). `ALLOWED` in the file lets a name
   through with its reason, and says when an entry is no longer needed.
 - `check-live.mjs` fails when a git call fails (it used to say nothing and could end on
-  "Live." with commits unpushed).
+  "Live." with commits unpushed). Its "built after the last source edit" line watches
+  `tools/brand.mjs` too (the link previews are drawn from it).
+- `check-restore.mjs` (`check:restore`, audit of 11 Dec 2026) fails on a one-phone game
+  whose `soloRegister` has a `play` screen and no `restore` (nor a `restoreView` branch or
+  `VIEW_RESTORE` entry for it): a reload mid-game would drop the player on the setup. No
+  screen test reloads every game mid-play; a planted `restore` taken out of حسبة passed
+  every suite before this.
+
+## What the planted-bug test of 11 Dec 2026 added
+
+Twelve bugs were planted one at a time; eight were caught. The four misses each have a
+check now, and two flaky checks were made steady:
+- `rules.mjs`: a wall shutting in any seat on a board of 2 and of 4 (the one box was round
+  seat 0); trivia's last unanswered player leaving closes the question at once; a double
+  ❌ / ✅ on الجرس counts once; strands' "a wrong line" picks two cells side by side (the
+  old pick could leave [0, 2], which threw and stopped the run before the leak check);
+  العقل's `livesMax` is a counter, not a card (3% of runs failed on a dealt 3).
+- `leaks.mjs`: a place `"x":X,"y":Y` is matched whole (it matched inside a longer y);
+  شبكة الحروف's words probe skips the chat, names and screens (a traced STARTED or SCREEN
+  matched them; the screen's id is `scr-0x9`); العقل looks for a held number anywhere in
+  shared, and a phone leaves mid-level; حسبة and شبكة الحروف scan a leaver too (on a copy).
+- `play-all.mjs`: the autonext robots answer question q only once every phone shows it
+  (one late push used to crash the weekly check); /err's tag is letters only (the server
+  blanks 3+ digits).
+- `test-ui.mjs` (rooms): after the deal of شبكة الحروف and the duels, a phone moves and
+  the TV must be redrawn whenever its own frame of the state changed (a sig without the
+  word counts passed). Only those four games: the generic check needs a move per game.
 
 ## Times (this PC, local rooms server on its own port, 30 Sep 2026)
 

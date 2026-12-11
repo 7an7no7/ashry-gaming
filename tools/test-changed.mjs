@@ -73,9 +73,11 @@ const MAP = [
   { files: /^(SkrewCards\.js|RoomScrew\.js|JS_RoomScrew\.html|JS_Screw\.html)$/, robots: ['screw'], ui: ['screw'], screens: true },
   { files: /^(UnoCards\.js|RoomUno\.js|JS_RoomUno\.html)$/, robots: ['uno'], ui: ['uno'] },
   { files: /^(DominoTiles\.js|RoomDomino\.js|JS_RoomDomino\.html|JS_Domino\.html)$/, robots: ['domino'], ui: ['domino'], screens: true },
-  { files: /^(RoomDuels\.js|Duels\.js)$/, robots: ['connect4', 'c4teams', 'dots', 'duels', 'guesswho', 'battleship', 'chess'], ui: ['connect4', 'dots', 'xo', 'guesswho', 'battleship', 'chess'] },
-  { files: /^(Connect4\.js|DotsBoxes\.js|TicTacToe\.js|JS_RoomConnect4\.html|JS_RoomDots\.html|JS_RoomXO\.html|JS_Connect4\.html|JS_Dots\.html|JS_XO\.html)$/, robots: ['connect4', 'c4teams', 'dots', 'duels'], ui: ['connect4', 'dots', 'xo'], screens: true },
-  { files: /^(RoomTournament\.js|JS_RoomTournament\.html|JS_Tournament\.html)$/, robots: ['duels'], ui: ['connect4', 'xo'], screens: true },
+  // سد الطريق runs on the duel and tournament engines, and draws JS_RoomConnect4's duel helpers.
+  { files: /^(RoomDuels\.js|Duels\.js)$/, robots: ['connect4', 'c4teams', 'dots', 'duels', 'guesswho', 'battleship', 'chess', 'blockway'], ui: ['connect4', 'dots', 'xo', 'guesswho', 'battleship', 'chess', 'blockway'] },
+  { files: /^(Connect4\.js|DotsBoxes\.js|TicTacToe\.js|JS_RoomDots\.html|JS_RoomXO\.html|JS_Connect4\.html|JS_Dots\.html|JS_XO\.html)$/, robots: ['connect4', 'c4teams', 'dots', 'duels'], ui: ['connect4', 'dots', 'xo'], screens: true },
+  { files: /^JS_RoomConnect4\.html$/, robots: ['connect4', 'c4teams', 'dots', 'duels', 'blockway'], ui: ['connect4', 'dots', 'xo', 'blockway'], screens: true },
+  { files: /^(RoomTournament\.js|JS_RoomTournament\.html|JS_Tournament\.html)$/, robots: ['duels', 'blockway'], ui: ['connect4', 'xo', 'blockway'], screens: true },
   { files: /^Dice\.js$/, robots: ['ludo', 'snakes', 'bank'], ui: ['ludo', 'snakes', 'bank'], screens: true },
   { files: /^(Ludo\.js|RoomLudo\.js|JS_Ludo\.html|JS_RoomLudo\.html)$/, robots: ['ludo'], ui: ['ludo'], screens: true },
   { files: /^(Snakes\.js|RoomSnakes\.js|JS_Snakes[A-Za-z]*\.html|JS_RoomSnakes\.html)$/, robots: ['snakes'], ui: ['snakes'], screens: true },
@@ -129,11 +131,11 @@ const MAP = [
   { files: /^(JS_RoomBlockway\.html|RoomBlockway\.js|Blockway\.js|blockway\.text\.js)$/, robots: ['blockway'], ui: ['blockway'] },   // Block the Way (tools/new-game.mjs)
   // The page's own screens and the offline copy.
   { files: /^JS_[A-Za-z0-9]+\.html$/, screens: true },
-  { files: /^(site-worker\/|tools\/site\.config\.json$|tools\/(make-icons|make-og)\.mjs$)/, site: true },
+  { files: /^(site-worker\/|tools\/site\.config\.json$|tools\/(make-icons|make-og|brand)\.mjs$)/, site: true },
   { files: /^tools\/(validate-content\.js|check-i18n\.js|check-css-vars\.js|check-songs\.mjs)$/ },
   // Admin and CI-only scripts that build nothing the app or the server serves (audit 7 Oct 2026, C3):
   // the checks only. (errors.mjs is above: the robots' err segment covers the endpoint it reads.)
-  { files: /^tools\/(ci-issue|weekly-report|plays|reports|compare-styles|check-live|check-names|stop-words|export-trivia-bank|prove-docs-split)\.mjs$/ },
+  { files: /^tools\/(ci-issue|weekly-report|plays|reports|compare-styles|check-live|check-names|check-restore|stop-words|export-trivia-bank|prove-docs-split)\.mjs$/ },
   // The rules tests and the leak check themselves: npm run test:rules runs both (BUNDLED below).
   { files: /^rooms-worker\/test\/(rules|leaks)\.mjs$/ },
 ];

@@ -116,7 +116,7 @@ The games (group `puzzle`, "ألغاز ومخ", on the home):
   (p90 37, worst about 100): the setup screen makes the next free medium or
   hard grid ahead in idle time (`sudokuMakeAhead`), so Start doesn't wait.
   The same seed gives the same grid (the daily, the race). Mistakes, notes that
-  clear themselves, undo, hints (a solve with hints is no best), and a row,
+  clear themselves (a 💡 hint's number too, since 11 Dec 2026), undo, hints (a solve with hints is no best), and a row,
   column or box that comes right ripples. The daily is medium.
 - **2048** (`JS_2048.html`): tiles keep an id so the same element slides
   (a `transform` transition) and a merged pair pops with `scale`; one undo;
@@ -165,6 +165,12 @@ The games (group `puzzle`, "ألغاز ومخ", on the home):
   line fades its clue; the picture's name is in the result. **`npm run
   check` fails on a picture that needs a guess**: four first drafts did (a
   symmetric face or sun often has two solutions) and were dropped.
+
+A turn of **على راسك** is dealt 20 words (`HU_DEAL`) and topped up 10 at a time (`HU_TOPUP`,
+`huAnswer`) when fewer than 5 are left; 80 a turn marked a one-category deck as seen in 2-3
+turns (audit of 11 Dec 2026). A daily set aside before midnight (a free game dealt over it)
+stays until finished, comes back first when that game's daily is started, and counts for its
+own day (the owner, 12 Dec 2026; `soloDailyKeptOpen` in JS_Solo.html).
 
 **على راسك** (`JS_HeadsUp.html`, id `headsup`, group `party`) is not solo but
 rides on the same registration (`soloRegister`) for its reload: one phone on a

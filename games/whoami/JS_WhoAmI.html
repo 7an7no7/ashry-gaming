@@ -761,6 +761,8 @@ function adjustWhoAmICount(delta) {
     if (!isFinite(val) || val < 2) val = 2;
     if (val > 20) val = 20;
     input.value = val;
+    // Set by hand for these picks: Start keeps it (startWhoAmI only follows picks that changed after it).
+    whoamiCountFor = (appState.activePlayers || []).join('|');
     appState.whoami.count = val;
     saveToLocal();
     playSound('click');
@@ -769,6 +771,13 @@ function adjustWhoAmICount(delta) {
 function startWhoAmI() {
     const t = TRANSLATIONS[appState.lang] || {};
     const countEl = document.getElementById('whoami-count');
+    // Players picked (or added) after the setup was painted: the folded count still said the old number,
+    // and Start dealt only the first N. Every picked player plays, as paintWhoAmISetup sets it.
+    const pickedNow = (appState.activePlayers || []).slice();
+    if (whoamiCountFor !== pickedNow.join('|')) {
+        whoamiCountFor = pickedNow.join('|');
+        if (pickedNow.length >= 2) countEl.value = Math.min(20, pickedNow.length);
+    }
     let count = parseInt(countEl.value, 10);
     if (!isFinite(count) || count < 2) count = 2;
     if (count > 20) count = 20;

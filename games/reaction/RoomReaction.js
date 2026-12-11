@@ -155,6 +155,12 @@ const reactionAction = (room, playerId, action, payload) => {
       return;
     }
     if (s.phase !== 'go') return;
+    // Tapped while that phone still showed red (it says so): a false start, however
+    // close to the green it landed.
+    if (payload && payload.red === true) {
+      reactionFoul(room, playerId);
+      return;
+    }
     // A stamp from before the green arriving after it: tapped while the phone was still red.
     if (stamp !== null && stamp < s.greenAt - REACTION_GRACE_MS && stamp > s.greenAt - REACTION_GO_MS) {
       reactionFoul(room, playerId);

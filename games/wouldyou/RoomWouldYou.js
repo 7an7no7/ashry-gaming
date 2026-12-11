@@ -11,7 +11,7 @@ const wouldYouRatherAction = (room, playerId, action, payload) => {
     if (action === 'nextRound' && !(vote && vote.phase === 'results')) return;
     if (room.players.length < 2) throw new Error('تحتاج لاعبين على الأقل');
 
-    const lang = payload.lang === 'en' ? 'en' : 'ar';
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const pair = nextPrompt(room, WOULD_YOU_RATHER[lang], 'wyr_' + lang);
     const round = ((room.shared && room.shared.round) || 0) + 1;
 

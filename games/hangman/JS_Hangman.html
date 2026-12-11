@@ -768,12 +768,21 @@ function hmRoomWhole(form) {
   if (!text) return;
   // What a miss would add to the board (the server's hmApply): the word, or one letter typed alone -
   // the held end frame shows it, not a "?".
-  const letters = hmLettersOf(text);
+  const letters = hmGuessLetters(text);
   hmRoom.lastGuess = letters.length === 1 ? hmFold(letters[0]) : text;
   haptic('light');
-  roomAct('whole', { text: text, round: s.round });
+  const sent = input ? input.value : text;
   // Sent: the box empties (a wrong word kept there was put back on every redraw, and sending it again did nothing).
   if (input) input.value = '';
+  // Not delivered (a lost socket, a timeout): the word comes back, unless something new was typed since.
+  Promise.resolve(roomAct('whole', { text: text, round: s.round })).then(ok => {
+    // Only into the same word's box: a timeout can come back after the next round was dealt.
+    const now = ((Room.state || {}).shared) || {};
+    if (ok || now.round !== s.round || now.phase !== s.phase) return;
+    // The frame may have been rebuilt meanwhile: the box on screen now.
+    const box = input && input.isConnected ? input : document.querySelector('#view-room-hangman .hm-whole input[name="w"]');
+    if (box && !box.disabled && !box.value) box.value = sent;
+  });
 }
 
 /** The lifelines: the server holds the word, so it decides which letter shows and which keys go grey. */
@@ -1209,6 +1218,14 @@ function hmRoomHold(state, tv) {
   return hold;
 }
 
+/** The hold's moment (the sound, the shake, the drop, the cheer) plays on its first frame only:
+ * a rebuild during the hold (someone joins, the host steps away, the language) draws it still. */
+function hmHoldFxOnce(hold) {
+  if (hold.fxUsed) return {};
+  hold.fxUsed = true;
+  return hold.fx;
+}
+
 function hmRoomSig(state) {
   const s = state.shared || {};
   return [s.dealId || '', s.round, s.phase, s.setter || '', s.captain || '', JSON.stringify(s.progress || {}), JSON.stringify(s.result || null),
@@ -1343,7 +1360,7 @@ ROOM_GAMES.hangman = {
       if (teams) {
         // One board, the table's: the captain taps, everyone sees it; the writer also sees the word.
         const tb = (hold && hold.board) || s.tb || {};
-        fx = hold ? hold.fx : hmRoomFx(state, tb);
+        fx = hold ? hmHoldFxOnce(hold) : hmRoomFx(state, tb);
         // The table's one board: its sounds on the captain's phone only, or on the screen when there is one.
         fx = Object.assign({}, fx, { quiet: s.captain !== Room.me || !!state.youAreScreen || roomHasScreen() });
         const myTeam = hmTeamOfMe(s, Room.me);
@@ -1376,7 +1393,7 @@ ROOM_GAMES.hangman = {
             <p class="field__hint">${escapeHTML(hmT('hm_you_watch'))}</p>${you.word ? hmTakeBackHtml(s) : ''}</div>`;
       } else if (Array.isArray(you.pattern) || (hold && hold.board)) {
         const b = Array.isArray(you.pattern) ? you : hold.board;
-        fx = Array.isArray(you.pattern) ? hmRoomFx(state, you) : hold.fx;
+        fx = Array.isArray(you.pattern) ? hmRoomFx(state, you) : hmHoldFxOnce(hold);
         const onHold = hmRoomOnHold(s);
         const on = b.state === 'play' && !onHold;
         mine = (onHold ? hmHoldHtml() : '') + hmBoardHtml({
@@ -1485,7 +1502,7 @@ TV_GAMES.hangman = {
     if (teams) {
       // The team's one board, big: the man (his ending plays here), the letters found, the wrong ones.
       const tb = (hold && hold.board) || s.tb || {};
-      const fx = hold ? hold.fx : hmRoomFx(state, tb);
+      const fx = hold ? hmHoldFxOnce(hold) : hmRoomFx(state, tb);
       const misses = (tb.miss || []).length;
       const wrong = (tb.miss || []).map(m => (m.length > 1 ? '✗' + m : m)).map(m => (s.alpha === 'en' ? m.toUpperCase() : m)).join(' ');
       hmRoom.tvFx = fx;

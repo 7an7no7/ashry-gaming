@@ -92,6 +92,12 @@ first visit so every game still works offline.
   the try again waits on the same `<script>` if it is still coming
   (`lz.tags`), so a chunk never runs twice. The boot chunks are promises in
   `lz.loading` too (`lz.boot`), so a door reached while one downloads waits.
+  A timed-out chunk is fetched again async, after only the chunks that come before
+  it in `LZ.order` (the duels and دوتس / إكس أو need each other: waiting on both ways
+  recursed until the stack overflowed and left «لحظة…» up, the audit of 11 Dec 2026,
+  C1); and while a timed-out script is still stuck in the page, every new chunk goes
+  that way too, since an in-order script inserted after it can't run (C2). `lzWait`
+  calls `lzEnsure` through a promise, so a throw is a failure and the pill always goes.
 - The doors: `setView` (every screen), `catalogOpen`, `catalogQuickStart`,
   `tonightGo`, «كمّل» (`homeContGo`, and `homeContPick` fetches the chunk of a
   board left earlier to ask whether it's still going, then redraws the card),

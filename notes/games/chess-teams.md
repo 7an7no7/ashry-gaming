@@ -66,7 +66,7 @@ The owner's rules are in *The owner's specs*. Game id `votechess`, view
   `room.secrets[pid] = { vote, n }`, so a reload brings its arrow back. `vote
   { from, to, promo | resign, n }` (n the move count: a stale tap is dropped)
   may be changed until the close; `vcClose` runs when everyone present on the
-  team has voted, on the clock (`vcDeadline` / `vcTimeout`, 0.4 s of grace)
+  team has voted, on the clock (`vcDeadline` / `vcTimeout`, 0.8 s of grace since 11 Dec 2026)
   or on the host's `closeVote { n }`. `shared.tw` is each team's games won
   (swapped with the colours on play again).
 - **`JS_RoomVoteChess.html`**: the chess screen (`chLayoutHtml`,
@@ -174,6 +174,16 @@ The owner's rules are in *The owner's specs*. Game id `handbrain`, view
   «- استنى دور فريقك»). The status no longer repeats your own job (only a check), and the
   Brain's «الإيد بتاعتك بتحرّك… استنى» line under the board went (the role line says it). Not on
   the TV (it sits nowhere).
+
+## The audit of 11 Dec 2026: fixed
+
+- **شطرنج بالتصويت's vote clock** (the owner's D1): `VC_GRACE_MS` 400 → 800, and the phone shows time-up at
+  the vote's `endsAt` exactly by the server's time (`vcArmZero`, a timer to `endsAt - roomServerNow()`):
+  the clock shows 0 and the board stops taking votes then (`vcCanVote`); a vote already in flight still
+  counts within the grace.
+- **المخ والإيد: one kind that can move** (X3): the call can't be changed, so there is no recall window
+  (`hbCanRecall` and the phone's `hbRecallLeft` say no) - a computer Hand or the forced move plays after
+  `ROOM_FORCED_DELAY_MS`, not the window.
 
 ## History
 

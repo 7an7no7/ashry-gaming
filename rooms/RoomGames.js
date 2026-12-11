@@ -204,15 +204,32 @@ const pushChat = (room, entry) => {
  * 'منى' + U+200B sat beside 'منى' looking the same, and U+202E turned the text after it
  * round), trimmed, 24 at most. The join, the seat claim, a screen becoming a player, a rename.
  */
-const cleanRoomName = (raw) => String(raw || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim().slice(0, 24);
+const cleanRoomName = (raw) => String(raw || '').replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+  // The joiners (U+200C/D) stay inside a name - an emoji family or a chef is drawn from
+  // them, and a Persian name needs U+200C (F2, the audit of 11 Dec 2026) - but not at its ends,
+  // so a name of joiners alone is still no name.
+  .trim().replace(/^[\u200c\u200d\s]+|[\u200c\u200d\s]+$/g, '').slice(0, 24);
 
 /**
  * Two names for one person: case, spaces, diacritics and the Arabic letters
  * people spell alike (samePlayer on the phone). A room's join and a screen
  * becoming a player both refuse a name that is already taken this way.
  */
-const sameRoomName = (a, b) =>
-  foldArabicLetters(cleanRoomName(a)).replace(/\s+/g, ' ').trim() === foldArabicLetters(cleanRoomName(b)).replace(/\s+/g, ' ').trim();
+const sameRoomName = (a, b) => {
+  // The joiners kept in a name (cleanRoomName) don't make it another name.
+  const key = (x) => foldArabicLetters(cleanRoomName(x).replace(/[\u200c\u200d]/g, '')).replace(/\s+/g, ' ').trim();
+  return key(a) === key(b);
+};
+
+/**
+ * A screen that came in mid-game (room.js join: `late`, the deal it came in on) waits for the next
+ * deal for the screen-only slice (view.js). A game whose next level or safe is no new deal (الأوضة
+ * المضلمة's level, الخزنة's safe) calls this at it, so the screen sees the game from there on
+ * (D4, the owner, 11 Dec 2026).
+ */
+const roomScreensCatchUp = (room) => {
+  (room.screens || []).forEach(s => { if (s && s.late) delete s.late; });
+};
 
 /* --- «ده أنا»: taking your own seat back (the ideas of 7 Oct 2026, 1272 + 1278) ----------
    A phone whose battery died or whose browser was cleared comes back with no key, and its
@@ -781,6 +798,10 @@ const applyRoomAction = (room, playerId, action, payload) => {
   // is banked as «لعبة تانية» banks it, and the room lands in that game's lobby, not the list.
   if (action === 'reconfigure') {
     requireHost(room, playerId);
+    // Already in the game's lobby (a TV host's «تغيير» got the button beside it): nothing to change,
+    // and going round the hub would wipe the lobby's picks (أونو's teams, seats). Quietly, so an
+    // older phone's tap is no error (R1, the audit of 11 Dec 2026).
+    if (room.phase === 'lobby') return;
     const game = room.game;
     if (!game) throw new Error('اختر لعبة أولاً');
     if (room.program) throw new Error('البرنامج هيكمّل لوحده');
@@ -879,7 +900,8 @@ const applyRoomAction = (room, playerId, action, payload) => {
   // The board the finished game ended on (its players' rows), for the audience's guesses if this deals the next one.
   // Winner stays (the duels' next game, the owner's E4 of 8 Oct 2026): each game is settled on its
   // own result, not on the session's tally of wins (shared.board), and a fresh «مين هيكسب؟» opens.
-  const duelNext = action === 'nextRound' && wasOver && ['connect4', 'dots', 'xo', 'blockway'].indexOf(room.game) !== -1 && !(room.shared || {}).tour && !(room.shared || {}).multi;
+  // شطرنج, حرب السفن and خمّن مين run the same winner stays (duelSeatNext, duelEnd) - F1, the audit of 11 Dec 2026.
+  const duelNext = action === 'nextRound' && wasOver && ['connect4', 'dots', 'xo', 'blockway', 'chess', 'battleship', 'guesswho'].indexOf(room.game) !== -1 && !(room.shared || {}).tour && !(room.shared || {}).multi;
   const boardBefore = action === 'playAgain' || action === 'tourNew' ? nightBoardOf(room, (room.shared || {}).board, true)
     : (duelNext ? duelResultBoard(room) : null);
   // «لعبة جديدة» (restart) after a finished round: the guesses on it are settled before the game's
@@ -1173,10 +1195,17 @@ function settlePredictions(room, boardOf) {
   roomEvent(room, 'predicted', { names: right.join('، '), n: voters.length });
 }
 
-/** The duel just played (winner stays, s.result in RoomDuels.js), as a board: the winner first; a draw is level. */
+/** The duel just played (winner stays, s.result in RoomDuels.js), as a board: the winner first; a draw is level.
+    Team against team (E3, the audit of 11 Dec 2026) has no winnerId: كونكت ٤'s teams name the side
+    that won (`winner`, its members in s.teams), خمّن مين's teams their members (`winners`, `losers`). */
 const duelResultBoard = (room) => {
-  const r = (room.shared || {}).result || {};
-  return r.winnerId ? [{ id: r.winnerId, score: 1 }].concat(r.loserId ? [{ id: r.loserId, score: 0 }] : []) : [];
+  const s = room.shared || {};
+  const r = s.result || {};
+  if (r.winnerId) return [{ id: r.winnerId, score: 1 }].concat(r.loserId ? [{ id: r.loserId, score: 0 }] : []);
+  const side = (ids, score) => (Array.isArray(ids) ? ids : []).map(id => ({ id, score }));
+  if (r.team && Array.isArray(r.winners)) return side(r.winners, 1).concat(side(r.losers, 0));
+  if (s.teamMode && Array.isArray(s.teams) && (r.winner === 0 || r.winner === 1)) return side(s.teams[r.winner], 1).concat(side(s.teams[1 - r.winner], 0));
+  return [];
 };
 
 /* --- the leaderboard of the night --------------------------------------------
@@ -1311,7 +1340,9 @@ const nightPlacesOf = (room, board, cut) => {
     // leaver the winner's 5 (U1, the owner, 8 Oct 2026). One cut short stays everyone "played".
     const off = played.filter(id => !on.some(r => r.id === id));
     if (on.length && !cut && off.some(id => !(room.players || []).some(x => x.id === id))) {
-      return { coop: false, rows: on.map(r => ({ id: r.id, place: 1 })).concat(off.map(id => ({ id, place: on.length + 1 }))) };
+      // Two or more level on the board: nobody beat anybody still here, so no first place is
+      // counted (program.md's rule; E4, the audit of 11 Dec 2026). One alone beat the leavers.
+      return { coop: on.length > 1, rows: on.map(r => ({ id: r.id, place: 1 })).concat(off.map(id => ({ id, place: on.length + 1 }))) };
     }
     return { coop: true, rows: played.map(id => ({ id, place: cut ? 99 : 1 })) };
   }
@@ -2057,6 +2088,22 @@ const gamePlayerLeft = (room, playerId, name) => {
           if (here(id)) { s.holderId = id; s.holderName = roomPlayerName(room, id); s.fromId = null; break; }
         }
       }
+      // PC3 (the audit of 11 Dec 2026): one left in the round has nobody to pass to - it ends
+      // here with no strike on anyone (`alone`), not on the fuse with a strike for the last one.
+      if ((s.order || []).filter(here).length < 2) {
+        s.phase = 'boom';
+        s.alone = true;
+        s.loserId = null;
+        s.loserName = '';
+        room._bombEndsAt = null;
+        s.board = bombBoard(room);
+        return;
+      }
+      // The TV's replay draws a hand per chip: a leaver's hands go (its chip is gone), and the
+      // bomb's new holder is the last hand.
+      s.trail = (Array.isArray(s.trail) ? s.trail : []).filter(here).filter((id, i, a) => i === 0 || a[i - 1] !== id);
+      if (s.trail[s.trail.length - 1] !== s.holderId) s.trail.push(s.holderId);
+      s.trail = s.trail.slice(-BOMB_TRAIL_MAX);
       return;
     case 'twotruths':
       if (s.phase === 'writing' && allIn(s.submitted)) {

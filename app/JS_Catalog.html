@@ -849,6 +849,8 @@ const HOME_CONT = [
   homeContSolo('sudoku'), homeContSolo('mines'), homeContSolo('queens'), homeContSolo('tango'), homeContSolo('nonogram'),
   homeContSolo('strands'), homeContSolo('wordwheel'), homeContSolo('pinpoint'), homeContSolo('streak'), homeContSolo('flags'),
   homeContSolo('wordle'), homeContSolo('connections'), homeContSolo('chesspuzzle'), homeContSolo('boggle'),
+  // حسبة's run also waits between puzzles ('between'), still a run to come back to.
+  Object.assign(homeContSolo('hesba'), { live: () => { const s = appState.hesba; return !!(s && s.b && (s.phase === 'play' || s.phase === 'between')); } }),
   homeContCardScore('estimation'), homeContCardScore('tarneeb'), homeContCardScore('trix'), homeContCardScore('konkan'), homeContCardScore('basra'),
   // A daily started and set aside for a free game: back to تحدي اليوم, whose row says «كمّل».
   { key: 'daily', game: 'daily', view: () => 'setup-daily',

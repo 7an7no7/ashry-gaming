@@ -647,8 +647,10 @@ function qmOpenSheet(quiz) {
   const t = qmT();
   const n = (quiz.questions || []).length;
   const code = quiz.code || '';
+  // Edited since the last save: a room would deal the saved version, so the room and the buzzer wait for «احفظ».
+  const unsaved = packIsMine(quiz) && !!quiz.dirty;
   const way = (id, icon, title, desc, main) => `
-    <button type="button" class="bway${main ? ' bway--main' : ''}" onclick="qmPlay('${jsStringAttr(quiz.id)}', '${id}')" ${code || id === 'board' ? '' : 'disabled'}>
+    <button type="button" class="bway${main ? ' bway--main' : ''}" onclick="qmPlay('${jsStringAttr(quiz.id)}', '${id}')" ${id === 'board' || (code && !unsaved) ? '' : 'disabled'}>
       <span class="bway__e" aria-hidden="true">${icon}</span>
       <span class="bway__t"><b>${escapeHTML(title)}</b><span>${escapeHTML(desc)}</span></span>
     </button>`;
@@ -662,6 +664,7 @@ function qmOpenSheet(quiz) {
       <button type="button" class="bsheet__code" onclick="qmShare('${jsStringAttr(quiz.id)}')" aria-label="${escapeHTML(t.qm_share || '')}"><span class="code" dir="ltr">${escapeHTML(code)}</span></button>
       <p>${escapeHTML(t.qm_sheet_code_hint || '')}</p>
     </div>` : `<p class="sheet__subtitle">${escapeHTML(t.qm_sheet_no_code || '')}</p>`}
+    ${code && unsaved ? `<p class="field__hint">${escapeHTML(t.qm_sheet_unsaved || '')}</p>` : ''}
     <div class="bways">
       ${way('room', '📱', t.qm_way_room || '', t.qm_way_room_d || '', true)}
       ${way('board', '🏆', t.qm_way_board || '', t.qm_way_board_d || '', false)}
@@ -715,7 +718,7 @@ function qmPlay(id, way) {
     setView('setup-trivia');
     return;
   }
-  if (!quiz.code) return;
+  if (!quiz.code || (packIsMine(quiz) && quiz.dirty)) return;   // a room deals the saved version only
   if (way === 'room') { rememberOptions('triviaRoom', { pack: quiz.code }); roomCreateFor('trivia'); return; }
   if (way === 'buzzer') { rememberOptions('buzzerRoom', { pack: quiz.code }); roomCreateFor('buzzer'); }
 }

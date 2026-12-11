@@ -728,6 +728,14 @@ const snakesMoveSpot = (g, rnd) => {
       if (Math.abs(a.x - b.x) > 4 * C || a.y - b.y > -C) continue;
       if (others.some(o => { const c1 = snakesCellXY(o.h), c2 = snakesCellXY(o.t); return snakesSegCross(a, b, c1, c2) || snakesSegDist(a, c1, c2) < 55 || snakesSegDist(b, c1, c2) < 45 || snakesSegDist(c1, a, b) < 55; })) continue;
       if (m.ladders.some(l => { const f = snakesCellXY(l.f), top = snakesCellXY(l.t); return snakesSegDist(a, f, top) < 40 || snakesSegDist(b, f, top) < 26 || snakesSegCross(a, b, f, top); })) continue;
+      // As at the deal (snakesPlaceSurprises): no head next to a surprise, and the body clear of the
+      // object standing at the top of its square, so a moved snake never covers one.
+      if (Object.keys(m.surp || {}).some(k => {
+        const n = Number(k);
+        if (Math.abs(n - h) === 1) return true;
+        const q = snakesCellXY(n);
+        return snakesSegDist({ x: q.x, y: q.y - 27 }, a, b) - 22 <= -8;
+      })) continue;
       const snakes = others.concat([{ h: h, t: tl }]);
       const drop = snakes.reduce((n, s) => n + s.h - s.t, 0), climb = m.ladders.reduce((n, l) => n + l.t - l.f, 0);
       if (drop / climb < SNAKES_BALANCE[0] || drop / climb > SNAKES_BALANCE[1]) continue;

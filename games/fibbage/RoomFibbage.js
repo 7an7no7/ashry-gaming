@@ -26,8 +26,18 @@ const fibbageDigits = (text) => String(text || '').split('').map((ch) => {
  * from the lie first, so «168 حرف» for «فيه ___ حرف» is 168. A number is its
  * digits: «31 ألف» stays a fair lie against «30 ألف».
  */
+// A number written as a word is its digits (14 answers are ثلاثة, three...),
+// so «3» for ثلاثة is the truth, not a lie that puts it on the ballot twice.
+const FIB_NUMBER_WORDS = { واحد: 1, واحده: 1, اتنين: 2, اثنين: 2, اثنان: 2, تلات: 3, تلاته: 3, ثلاث: 3, ثلاثه: 3, اربع: 4, اربعه: 4, خمس: 5, خمسه: 5, سته: 6, سبع: 7, سبعه: 7, تمانيه: 8, ثمانيه: 8, تسع: 9, تسعه: 9, عشر: 10, عشره: 10, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const fibbageNumberWord = (x) => {
+  const k = normaliseClue(x);
+  return Object.prototype.hasOwnProperty.call(FIB_NUMBER_WORDS, k) ? String(FIB_NUMBER_WORDS[k]) : x;
+};
+/** The key two typed answers clash on: the fold, or the text itself when it folds to nothing (emoji). */
+const fibbageClashKey = (x) => normaliseClue(x) || String(x || '').trim();
+
 const fibbageLieIsTruth = (lie, truth, question) => {
-  const l = fibbageDigits(lie), tr = fibbageDigits(truth);
+  const l = fibbageNumberWord(fibbageDigits(lie)), tr = fibbageNumberWord(fibbageDigits(truth));
   if (normaliseClue(l) === normaliseClue(tr)) return true;
   const nums = (x) => (x.match(/[0-9]+/g) || []).join(',');
   const trWords = guessWords(tr);
@@ -50,7 +60,7 @@ const fibbageAction = (room, playerId, action, payload) => {
     if (action === 'nextRound' && (room.shared || {}).phase !== 'results') return;
     if (room.players.length < 3) throw new Error('تحتاج 3 لاعبين على الأقل');
 
-    const lang = payload.lang === 'en' ? 'en' : 'ar';
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const item = nextPrompt(room, FIBBAGE[lang], 'fib_' + lang);
     const round = ((room.shared && room.shared.round) || 0) + 1;
     const scores = (room.shared && room.shared.scores) || {};
@@ -88,7 +98,7 @@ const fibbageAction = (room, playerId, action, payload) => {
     }
     // Two people inventing the same lie would split their own vote.
     const clash = Object.keys(room._lies).some(id =>
-      id !== playerId && normaliseClue(room._lies[id]) === normaliseClue(lie));
+      id !== playerId && fibbageClashKey(room._lies[id]) === fibbageClashKey(lie));
     if (clash) throw new Error('حد كتب نفس الإجابة، جرب غيرها');
 
     room._lies[playerId] = lie;

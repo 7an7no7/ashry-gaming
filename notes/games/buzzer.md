@@ -89,3 +89,4 @@ was pressed**:
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec): «🔒 قفل» / «🔔 افتح» carry the phase they were drawn for (a stale one does nothing on the server), and the phone ignores a second toggle within 0.7 s (`bzToggleTap`): a double tap on قفل used to re-arm. «↶ رجّع» on a ✓ puts the line back without anyone who has left since. A press the server never got (a lost socket, the timeout) gives the button back.

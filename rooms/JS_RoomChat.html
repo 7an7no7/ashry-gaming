@@ -277,13 +277,27 @@ async function sendRoomChat(quick, chip) {
   roomChatRepaint();
   const list = document.getElementById('chat-list');
   if (list && roomChatOpen()) list.scrollTop = list.scrollHeight;
+  // The newest line the room had before this one: an answer lost after the room stored the
+  // line (the socket died a moment later) must not put it back to be posted twice.
+  const lastId = ((Room.state && Room.state.chat) || []).reduce((n, m) => Math.max(n, Number(m.id) || 0), 0);
   try {
     await Room.act('chat', payload);
     playSound('tick');
   } catch (e) {
-    showToast(e.message || '', 'error');
-    // The typed line back where it was, unless something new has been typed since.
-    if (typed && input && !input.value.trim()) input.value = text;
+    // Quiet: this phone left, or moved to another room, on purpose.
+    if (!e.quiet) showToast(e.message || '', 'error');
+    const has = (st) => ((st && st.chat) || []).some(m => Number(m.id) > lastId && m.from === Room.me && m.text === text);
+    // The typed line back where it was, unless something new has been typed since or the room has it.
+    if (typed && input && !input.value.trim() && !has(Room.state)) {
+      input.value = text;
+      // The answer was lost, not the line: the state after the reconnect may show it posted.
+      // Then the field is emptied again (if it still holds just that line), so it isn't sent twice.
+      const off = Room.onChange((st) => {
+        if (input.value !== text) { off(); return; }
+        if (has(st)) { input.value = ''; off(); }
+      });
+      setTimeout(off, 15000);
+    }
   } finally {
     const i = roomChatSending.indexOf(line);
     if (i !== -1) roomChatSending.splice(i, 1);

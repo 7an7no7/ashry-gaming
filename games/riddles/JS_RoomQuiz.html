@@ -14,7 +14,7 @@ const QUIZ_UI = {
   proverbs: { view: 'room-proverbs', ph: 'prov_guess_ph',  hint: 'prov_lobby_hint',  key: 'ashryQuizCount_proverbs' }
 };
 const QUIZ_COUNT_CHOICES = [5, 10, 15, 20];
-const quiz = { clock: null, clockKey: null };
+const quiz = { clock: null, clockKey: null, upTimer: null };
 
 function quizCount(game) {
   try {
@@ -140,11 +140,24 @@ function armQuizClock(endsAt) {
   if (quiz.clockKey === endsAt && quiz.clock && quiz.clock.isRunning()) return;
   stopQuizClock();
   quiz.clockKey = endsAt;
+  // The 0 lands at endsAt exactly (the owner, D1): the clock steps on whole seconds
+  // from when it started, up to a second after endsAt, so a timer of its own ends it.
+  quiz.upTimer = setTimeout(() => {
+    quiz.upTimer = null;
+    if (!quiz.clock || !quiz.clock.isRunning() || quiz.clockKey !== endsAt) return;
+    quiz.clock.stop();
+    end();
+  }, Math.max(0, endsAt - roomServerNow()));
   quiz.clock = createClock({
     seconds: Math.max(0, Math.ceil((endsAt - roomServerNow()) / 1000)),
     onTick: paint,
-    onEnd: () => {
+    onEnd: () => end()
+  });
+  function end() {
+      if (quiz.upTimer) clearTimeout(quiz.upTimer);
+      quiz.upTimer = null;
       quiz.clock = null;
+      paint();
       const st0 = Room.state;
       if (st0 && st0.shared && st0.shared.phase === 'answering' && st0.shared.endsAt === endsAt) quizShowTimeUp();
       const close = () => {
@@ -156,11 +169,12 @@ function armQuizClock(endsAt) {
       // as the clock hit zero still counts; anyone else a moment later; the server too.
       // 2000 / 3000 -> 1000 / 1600 (the owner, 8 Oct 2026: felt slow), with QUIZ_GRACE_MS.
       if (Room.isHost) setTimeout(close, 1000); else setTimeout(close, 1600);
-    }
-  });
+  }
 }
 function stopQuizClock() {
   if (quiz.clock) quiz.clock.stop();
+  if (quiz.upTimer) clearTimeout(quiz.upTimer);
+  quiz.upTimer = null;
   quiz.clock = null;
   quiz.clockKey = null;
 }

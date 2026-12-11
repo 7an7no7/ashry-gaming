@@ -264,3 +264,12 @@ them back: a thing's game now spends three more questions on kinds - «حاجة�
 `countrycity` (the places' `object` maybe keeps them alive), sometimes `fiction` (the 26 characters
 that are objects) - before its own questions, so a few unlucky answers leave too few questions. If it
 matters, the place to look is the engine or `object: l:m`, not the data.
+
+## Fixes of the audit of 11 Dec 2026
+
+- A second tap within 450 ms is ignored (`oracleTapOk`): with motion off a double tap answered the next question too, or spent two guesses (O1).
+- The answer's beat is drawn first and the next step worked out after the frame is painted (O2); a game saved between the two (its last answer is the question showing) works its step out on a reload or «كمّل» (`oracleFixStale`).
+- The end screen's count-up, sound and confetti play once: not again on a reload (`o.quiet`, Q7).
+- The setup line and Help name countries and cities; the lost recap says the guesses in their own word («و٣ تخمينات», «وتخمين واحد», `{gs}`; Q9).
+- Spain won the 2026 World Cup: `yamal` and `rodri` have `worldcup` as yes (CT6; the policy for other active players' «no» is still the owner's).
+- The sport and creator questions no longer ask in the present tense («لاعب تنس؟», «اشتهر بفيديوهات طبخ؟»; ids unchanged, CT8): the header's rule, nothing that changes with time.

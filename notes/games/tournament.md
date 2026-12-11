@@ -178,6 +178,12 @@ the host's phone per game (`recallOptions('tourMode')`).
 
 - **No think clock in a match** (the audit of 7 Oct 2026, B2): `tourDuelKind.deal` deals every duel match with `think: 0`, whatever the host's phone remembered, and `duelThinkAt` returns 0 for a match (`tourMid`), so no phone or TV draws a countdown. A seat gone a minute loses its game by «خسران غياب» as in winner stays.
 
+## The audit of 11 Dec 2026: fixed
+
+- **`room.screenOnly` is emptied** when a tournament starts (`tourStart`) and when the host goes back to
+  winner stays (`tourNew`): a winner-stays battleship game's radar counts were shown on the TV as the
+  tournament's (BS2).
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

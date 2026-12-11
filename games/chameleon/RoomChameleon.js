@@ -15,7 +15,7 @@ const chameleonRoomAction = (room, playerId, action, payload) => {
     if (room.players.length < 3) throw new Error('تحتاج 3 لاعبين على الأقل');
     const prev = room.shared || {};
     if (action === 'nextRound' && prev.phase !== 'results') return;
-    const lang = roomLangOf(room, payload);
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const pool = CHAMELEON_DB[lang] || CHAMELEON_DB.ar;
     // «كلماتنا»: sixteen of the family's words (a pack of fewer isn't offered for this game).
     const family = roomPackWords(room);

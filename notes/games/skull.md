@@ -29,8 +29,10 @@ Moved from GEMINI.md on 30 Sep 2026. GEMINI.md keeps the rules that apply to eve
       players too (they are at the table); the answers are secret on the
       server until the result. Its points are a side tally for this game,
       shown on every result and at the end; the night's board is games won.
-    - **The result stays 6.5 s, then the next round deals itself**; the host
-      (or anyone once the host is away) can deal it sooner.
+    - **The result stays 4.8 s (6.5 until 8 Oct 2026), then the next round deals itself**; the host
+      (or anyone once the host is away) can deal it sooner. When the round ends
+      on the bidder's own pile, the phones turn its discs one by one first, so
+      the wait grows by as long (620 ms a disc + 700, 12 Dec 2026).
     - **The clock before a bet adds a flower, else the skull, and bets 1 only
       when the hand is empty** (nobody can pass before a bet). It used to bet
       when only the skull was left, which told the table so (the review of

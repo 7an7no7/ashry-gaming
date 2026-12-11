@@ -413,3 +413,5 @@ itself.
   site worker titles it «سهرة الشلة «الاسم» - الغرفة ABCD» with the app's picture instead of one
   game (a room also running برنامج السهرة says «سهرة الليلة: ٥ ألعاب» instead). Details:
   `notes/previews-errors.md`.
+
+- 12 Dec 2026 (the audit of 11 Dec, TQ3): a member who left and came back under another spelling (أحمد, then احمد), both rows proven by the room, is one member: `crewCleanNight`'s `who` gives a proven row its member whatever the name; only unproven rows go through the one-claim-per-member rule (the second row used to be a guest, splitting the points).

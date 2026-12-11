@@ -872,13 +872,17 @@
   }
 
   /** Case- and spelling-insensitive, so أحمد and احمد are the same person. */
+  /** A typed or pasted name without control, zero-width and bidi characters (an RLM made a
+      look-alike twin in the library, a U+202E could flip a line): the rooms' cleanRoomName. */
+  function playerNameClean(x) {
+    return String(x || '').replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim()
+      // A joiner inside a name (an emoji family, a Persian name) stays; at the ends it is trimmed (cleanRoomName).
+      .replace(/^[\u200c\u200d\s]+|[\u200c\u200d\s]+$/g, '');
+  }
+
   function samePlayer(a, b) {
-    const fold = (x) => String(x || '').trim().toLowerCase()
-      .replace(/[\u064b-\u0652\u0670]/g, '')
-      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
-      .replace(/\u0629/g, '\u0647')
-      .replace(/[\u0649\u064a]/g, '\u064a')
-      .replace(/\s+/g, ' ');
+    // The app's own fold (Common.js: the tatweel, ؤ, ئ too), as the rooms' sameRoomName.
+    const fold = (x) => foldArabicLetters(playerNameClean(x)).replace(/[\u200c\u200d]/g, '').replace(/\s+/g, ' ').trim();
     return fold(a) === fold(b);
   }
 
@@ -929,7 +933,7 @@
 
   /** Returns the stored spelling, so a second "احمد" reuses the first "أحمد". */
   function addToPlayerLibrary(rawName) {
-    const name = String(rawName || '').trim().slice(0, 24);
+    const name = playerNameClean(rawName).slice(0, 24);
     if (!name) return '';
     const existing = allPlayers.find(p => samePlayer(p, name));
     if (existing) return existing;
@@ -1496,7 +1500,10 @@
     // The slow-load scene (Controller.html), if one is up, fades before the flight.
     const sceneMs = introSceneEnd();
     const reduce = reducedMotion();
-    const onHome = appState.currentView === 'menu'
+    // A shortcut on the icon (?open=, read again in initializeApp) is going somewhere
+    // else: a quick fade, so it isn't held behind the whole opening nor flown over.
+    const shortcut = window.OPEN_SHORTCUT || /[?&]open=(join|daily|tonight)\b/.test(location.search);
+    const onHome = appState.currentView === 'menu' && !shortcut
       && !(window.SERVER_DATA && (window.SERVER_DATA.room || window.SERVER_DATA.crew))
       && !window.OPEN_INSTALL && !/[?&]install=1/.test(location.search);
     if (intro.skip || reduce || !onHome || document.hidden) {
@@ -1504,7 +1511,13 @@
       return;
     }
     const shown = (window.performance ? performance.now() : 0) - (window.INTRO_T0 || 0);
-    introLater(introFly, Math.max(sceneMs, INTRO_MIN_MS - shown));
+    // The landing is measured once, so a webfont still arriving would move the header's
+    // mark under the flight: wait for it a little (never more than 400 ms).
+    introLater(() => {
+      if (document.fonts && document.fonts.status === 'loading') {
+        Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 400))]).then(introFly, introFly);
+      } else introFly();
+    }, Math.max(sceneMs, INTRO_MIN_MS - shown));
   }
 
   /** Stops the slow-load scene: its timers go at once; returns how long it takes to fade. */
@@ -1513,7 +1526,8 @@
   }
 
   function introFly() {
-    if (intro.state !== 'leaving') return;
+    // intro.fading: a tap while waiting for the fonts already faded it.
+    if (intro.state !== 'leaving' || intro.fading) return;
     const loader = document.getElementById('app-loader');
     // The mark's 100-unit box inside the lockup, where it is on the screen.
     const box = loader && loader.querySelector('.intro__mk > g');
@@ -1550,6 +1564,7 @@
   function introFade(ms) {
     const loader = document.getElementById('app-loader');
     intro.state = 'leaving';
+    intro.fading = true;
     introSceneEnd();
     document.body.classList.remove('intro-flying');
     if (!loader) { intro.state = 'done'; return; }
@@ -3999,6 +4014,11 @@
     // the card's own way, or its clock (and the steal) runs on behind the board.
     // closeTriviaCell clears `open` first, so its own closeModal comes straight here.
     if (id === 'tb-question-modal' && appState.triviaBoard && appState.triviaBoard.open && typeof closeTriviaCell === 'function') {
+      // Only while the card can still go back unplayed (its own «رجوع» is there only then):
+      // in the steal, or with the answer shown, back would forget the miss or put a seen
+      // card back on the board, so the card stays until it is scored.
+      const o = appState.triviaBoard.open;
+      if (o.revealed || o.stage === 'steal') return;
       closeTriviaCell();
       return;
     }

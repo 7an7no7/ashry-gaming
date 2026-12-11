@@ -172,3 +172,5 @@ and a hand on the table).
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+**The audit of 11 Dec 2026.** After a lost order the next one waits 0.32 s more for each wrong hand past eight (`exactNextMs`): with nine or more the cap of 5.4 s dealt it before the spill and the last bees played.

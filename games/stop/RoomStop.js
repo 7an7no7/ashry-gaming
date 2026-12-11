@@ -235,11 +235,14 @@ const scoreStopRound = (room) => {
       const ok = f.length >= 2 && f.charAt(0) === letter;
       folded[pid] = { raw: raw, f: f, ok: ok, known: ok && stopWordKnown(s.lang, cat, raw) !== false };
     });
+    // Duplicates are counted on the word without a leading ال: on the letter ا the fold keeps
+    // a bare ال (for the initial) but strips الأ, so الأردن and الاردن were two answers, 10 + 10.
+    const dupKey = (f) => (s.lang === 'ar' && f.length > 3 && f.indexOf('ال') === 0 ? f.slice(2) : f);
     const counts = {};
-    roster.forEach(pid => { if (folded[pid].ok) counts[folded[pid].f] = (counts[folded[pid].f] || 0) + 1; });
+    roster.forEach(pid => { if (folded[pid].ok) { const k = dupKey(folded[pid].f); counts[k] = (counts[k] || 0) + 1; } });
     roster.forEach(pid => {
       const a = folded[pid];
-      const shared = a.ok && counts[a.f] > 1;
+      const shared = a.ok && counts[dupKey(a.f)] > 1;
       // known: in the dictionary; shared: not, but someone else wrote it too; unknown: the host decides.
       const word = !a.ok ? '' : a.known ? 'known' : shared ? 'shared' : 'unknown';
       const pts = !a.ok ? 0 : word === 'unknown' ? (s.lenient ? 10 : 0) : (shared ? 5 : 10);

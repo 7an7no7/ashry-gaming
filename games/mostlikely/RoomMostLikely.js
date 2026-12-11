@@ -10,7 +10,7 @@ const mostLikelyAction = (room, playerId, action, payload) => {
     if (action === 'nextRound' && (room.shared || {}).phase !== 'results') return;
     if (room.players.length < 3) throw new Error('تحتاج 3 لاعبين على الأقل');
 
-    const lang = payload.lang === 'en' ? 'en' : 'ar';
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const prompt = nextPrompt(room, MOST_LIKELY_TO[lang], 'mlt_' + lang);
     const round = ((room.shared && room.shared.round) || 0) + 1;
     const scores = (room.shared && room.shared.scores) || {};

@@ -188,3 +188,5 @@ Two things, both free on the Cloudflare plan and with nothing to look after.
   runs right after a few `fetch` calls; a 300 ms pause before exiting `--only=err` avoids it.
 - `test:rules` failed once on the dark room's still-trap checks (a random map) and
   passed on the next two runs: unrelated to this change, but worth knowing it is flaky.
+
+- 12 Dec 2026: the /r and /s fallback page uses the brand's ink (#0F1B2D) and orange, not the old violet (site-worker/src/index.js).

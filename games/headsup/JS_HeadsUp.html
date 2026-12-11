@@ -41,7 +41,10 @@ function huDecksNow() {
   return typeof packWordPacks === 'function' ? HU_DECKS.concat(packWordPacks().map(p => ({ id: p.id, icon: '✍️', name: p.name.replace(/^✍️ /, '') }))) : HU_DECKS;
 }
 const HU_SECONDS = [60, 90, 120];
-const HU_DEAL = 80;
+// A turn is dealt 20 words and topped up 10 at a time as it runs low (huAnswer): freshPick marks every word
+// it deals as seen, and 80 a turn (about 12-15 shown) used up a one-category deck in 2-3 turns.
+const HU_DEAL = 20;
+const HU_TOPUP = 10;
 const HU_DECK_CACHE = {};
 let huClock = null;
 let huWake = null;
@@ -287,6 +290,9 @@ function huAnswer(right) {
   if (!word) return;
   huTilt.lastAt = Date.now();
   s.cards.push({ w: word, ok: !!right });
+  if (s.deal.length - s.cards.length < 5) {
+    s.deal = s.deal.concat(freshPick(`headsup:${s.deck}:${s.lang}`, huDeckWords(s.deck, s.lang), HU_TOPUP, { avoid: s.deal }));
+  }
   saveToLocal();
   playSound(right ? 'success' : 'click');
   haptic(right ? 'light' : 'medium');

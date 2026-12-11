@@ -105,7 +105,11 @@ id `witness` everywhere (`room-witness`, `ROOM_GAMES.witness`,
   station, the case count, the clock), the roles as chips, the manila case
   file (`witFolderHtml`: the crime, a Polaroid of the face on the witness's
   phone only, the countdown ring `witRingHtml` painted from the server's time,
-  then the Polaroid turning over), the mugshot against height lines
+  then the Polaroid turning over - at the ring's 0 on the phone, not when the
+  'draw' state arrives; every clock shows time's up at its exact end, a timer
+  beside the 250 ms paint, and the server waits `WITNESS_GRACE_MS`, 800 ms
+  since Dec 2026, was 400; a juror's pick the server never counted - refused,
+  or late - isn't shown as theirs at the reveal), the mugshot against height lines
   (`witMugHtml`, the sketch with «المشتبه فيه · رسم …»), **the builder**
   (`WIT_CATS`, `witBuilderHtml`: category tabs - man or woman, skin, hair and
   its colour, a cap or hijab, glasses, eyes, brows, a beard, the mouth,

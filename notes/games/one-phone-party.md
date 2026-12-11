@@ -105,3 +105,10 @@ those files has to be guarded with `typeof`.
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+## Fixes of the audit of 11 Dec 2026
+
+- **ثلاث جولات**: a turn that ran on carried seconds leaves none behind (`endTimesUpTurn` zeroes `readyCarry`), so a reload on the turn's list gives the next team the full turn (OP2). The finished game is kept as `{ over: true }` instead of cleared, so a reload with the result up goes to the setup without «انتهت الجولة» (`restoreTimesUp`, OP5).
+- **من أنا؟**: players picked or added after the setup opened all play: Start brings the folded count up to the picks when they changed since it was painted (`startWhoAmI`, U2). A count turned down on purpose for the same picks still deals the first N.
+
+- 12 Dec 2026 (audit of 11 Dec): «خروج» on ثلاث جولات, كلمة واحدة and the team handover card (`PLAY_EXIT_OVER`, JS_TeamRelay.html).

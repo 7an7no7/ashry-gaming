@@ -10,7 +10,7 @@
    ========================================================================= */
 
 const MONKEY_ROOM_KEY = 'ashryMonkeyRoomOpts';
-const mkRoom = { clock: null, clockKey: null, swapFor: null };
+const mkRoom = { clock: null, clockKey: null, zeroTimer: null, swapFor: null };
 
 function monkeyRoomOpts() {
   const base = { mode: 'letters', category: 'countries', timer: 30, winners: 1, autoPenalty: true };
@@ -138,6 +138,8 @@ function armMkClock(endsAt) {
   if (mkRoom.clockKey === endsAt && mkRoom.clock && mkRoom.clock.isRunning()) return;
   stopMkClock();
   mkRoom.clockKey = endsAt;
+  // Time-up at the server's endsAt (the owner, D1), not on the clock's next whole-second step.
+  mkRoom.zeroTimer = setTimeout(() => { if (mkRoom.clockKey === endsAt) { paint(); mkRoomTimeUp(endsAt); } }, Math.max(0, endsAt - roomServerNow()));
   mkRoom.clock = createClock({
     seconds: Math.max(0, Math.ceil((endsAt - roomServerNow()) / 1000)),
     onTick: (left) => { paint(); if (left <= 5 && left > 0 && Room.state && Room.state.shared.turnId === Room.me) playSound('tick'); },
@@ -211,7 +213,7 @@ function mkRoomPairAct(action, btn) {
     restore();
   });
 }
-function stopMkClock() { if (mkRoom.clock) mkRoom.clock.stop(); mkRoom.clock = null; mkRoom.clockKey = null; }
+function stopMkClock() { if (mkRoom.clock) mkRoom.clock.stop(); clearTimeout(mkRoom.zeroTimer); mkRoom.zeroTimer = null; mkRoom.clock = null; mkRoom.clockKey = null; }
 onRoomClocksReset(() => { stopMkClock(); mkRoom.swapFor = null; });
 
 async function mkSendName() {
@@ -331,6 +333,9 @@ ROOM_GAMES.monkey = {
         <button class="btn btn--ghost btn--sm" onclick="${mkHostCall('skip', s)}">${escapeHTML(t.mk_skip || '')}</button>
       </div>`);
     const canGiveUp = myTurn && !amMonkey;
+    // Timed out with the automatic quarter off: the turn is the host's to decide, so no
+    // letter or name (the server refuses one too, and the host's quarter would be lost).
+    const canType = myTurn && !amMonkey && !s.timedOut;
     const mainPair = [
       s.mode === 'letters' ? `<button type="button" class="btn btn--danger btn--lg" onclick="mkRoomPairAct('liar', this)" ${word && !lastMine && !amMonkey ? '' : 'disabled'}>🤥 ${escapeHTML(t.mk_liar || '')}</button>` : '',
       canGiveUp ? `<button type="button" class="btn btn--warning btn--lg" onclick="mkRoomPairAct('giveUp', this)">🐵 ${escapeHTML(t.mk_giveup || '')}</button>` : ''
@@ -351,7 +356,7 @@ ROOM_GAMES.monkey = {
           : `<span class="mk-word__empty">${escapeHTML(t.mk_word_empty || '')}</span>`;
         // Arabic is one grid of 11 columns (32 letters: 11, 11, 10), so it fits its
         // card at every width; English keeps its three QWERTY rows.
-        const keys = myTurn && !amMonkey ? (lang === 'en'
+        const keys = canType ? (lang === 'en'
           ? MONKEY_KEYS.en.map(row => `<div class="keypad__row">${row.split('').map(ch => `<button type="button" class="key" onclick="mkRoomLetter('${ch}', this)">${ch}</button>`).join('')}</div>`).join('')
           : MONKEY_KEYS.ar.join('').split('').map(ch => `<button type="button" class="key" onclick="mkRoomLetter('${ch}', this)">${ch}</button>`).join('')) : '';
         stage = `
@@ -367,7 +372,7 @@ ROOM_GAMES.monkey = {
             ${s.mode === 'chain' && s.required
               ? `<div class="eyebrow">${escapeHTML(t.mk_required || '')}</div><div class="mk-required">${escapeHTML(s.required)}</div>`
               : `<div class="eyebrow">${escapeHTML(s.mode === 'chain' ? (t.mk_chain_first || '') : (t.mk_any_name || ''))}</div>`}
-            ${myTurn && !amMonkey ? `
+            ${canType ? `
               <div class="input-group" style="margin-top: var(--sp-3)">
                 <input type="text" id="mk-name" autocomplete="off" maxlength="40" placeholder="${escapeHTML(t.mk_name_ph || '')}" onkeydown="if(event.key==='Enter') mkSendName()">
                 <button type="button" class="btn btn--primary btn--send" onclick="mkSendName()">${escapeHTML(t.send || '')}</button>

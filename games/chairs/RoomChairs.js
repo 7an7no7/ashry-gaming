@@ -119,6 +119,9 @@ const chairsAction = (room, playerId, action, payload) => {
     }
     if (s.phase !== 'sit') return;
     if (s.sits.some(x => x.id === playerId)) return;
+    // Sat while that phone still played the music (it says so): out for sitting early,
+    // however close to the stop it landed.
+    if (payload && payload.music === true) { chairsEndRound(room, playerId, 'early'); return; }
     const now = Date.now();
     const stamped = payload && typeof payload.at === 'number' && isFinite(payload.at);
     // An honest stamp is never before the stop (the phone saw the stop after it happened),

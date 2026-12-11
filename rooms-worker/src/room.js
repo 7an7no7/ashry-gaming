@@ -43,6 +43,8 @@ const HOST_STAND_IN_MS = 20000;
 // phone whose socket never closed: away since it was last heard. Only watched
 // while a game is on, so an idle hub doesn't wake the room more often.
 const HOST_QUIET_MS = 40000;
+// A room nobody has been in this long holds its game's clock (SV3): nothing is played for nobody.
+const FROZEN_AFTER_MS = 5 * 60 * 1000;
 // A round's timeout that threw is tried again after this, not in a tight loop.
 const TIMEOUT_RETRY_MS = 30000;
 // Rooms delete themselves: after this long with no moves and nobody connected...
@@ -496,6 +498,25 @@ export class Room extends DurableObject {
     return (opts && opts.pack) || null;
   }
 
+  /**
+   * A room nobody is in, nobody has been in for FROZEN_AFTER_MS, and no برنامج السهرة running: its
+   * game clock waits (SV3). Needs a time someone was last seen - a room the runtime restarted with
+   * no such record plays on as before.
+   */
+  frozen(now = Date.now()) {
+    const room = this.room;
+    if (!room || room.program || this.onlineIds().size) return false;
+    const seen = Object.values(room.lastSeen || {}).map(Number).filter(Number.isFinite);
+    return seen.length > 0 && now - Math.max(...seen) > FROZEN_AFTER_MS;
+  }
+
+  /** Someone is back: a clock frozen() held runs again, the alarm brought to it. */
+  async thaw() {
+    if (!this.failedDeadline || !this.failedDeadline.frozen) return;
+    this.failedDeadline = null;
+    await this.scheduleAlarm();
+  }
+
   async readMemory() {
     try {
       return { values: await this.memoryStub().read(), changed: {} };
@@ -548,14 +569,22 @@ export class Room extends DurableObject {
     // deals the next round («التالي لوحده») gets the shared prompt memory, as the
     // host's own «التالي» does; the read lets other messages in, so the room is
     // looked at again after it.
+    // Nobody here for a while (SV3, the audit of 11 Dec 2026): the clock is held, not played out -
+    // a clocked أونو left with every phone locked used to play itself for 6 hours, a write a move.
+    // Whoever comes back (thaw) sets it going again.
+    const frozen = this.frozen(now);
     let memory = null;
     const early = roomDeadline(this.room);
-    if (early && now >= early && roomTimeoutDeals(this.room, now)) memory = await this.readMemory();
+    if (!frozen && early && now >= early && roomTimeoutDeals(this.room, now)) memory = await this.readMemory();
+    if (!this.room) return;   // the last one left during the read (SV9)
     // برنامج السهرة's clock dealing a game whose options name a family pack: loaded for it.
-    const packRef = early && now >= early ? this.programNextPack() : null;
+    const packRef = !frozen && early && now >= early ? this.programNextPack() : null;
     const pack = packRef ? await this.readPack(packRef) : null;
+    if (!this.room) return;
     const due = roomDeadline(this.room);
-    if (due && now >= due) {
+    if (frozen && due && now >= due) {
+      this.failedDeadline = { due, retryAt: now + IDLE_RECHECK_MS, frozen: true };
+    } else if (due && now >= due) {
       const next = structuredClone(this.room);
       if (pack) next._packIn = pack;
       try {
@@ -635,6 +664,8 @@ export class Room extends DurableObject {
     // While the host holds a socket, look again when it would fall silent: a
     // socket that dies without closing wakes nothing, so nothing else notices.
     // With a game on, sooner: a locked phone missing its pings lets stand-ins in.
+    // Timed from the last ping (every 25 s), so a room whose host is here wakes about every
+    // 25 s with a game on and every 50 s in the hub (SV2, measured 11 Dec 2026).
     if (online.has(this.room.hostId)) {
       const heard = this.heardAt(this.room.hostId);
       const quiet = this.gameOn() ? HOST_QUIET_MS : SOCKET_SILENT_MS;
@@ -887,6 +918,8 @@ export class Room extends DurableObject {
     // The memory read let other messages in; look at the room as it is now.
     problem = this.check(pid);
     if (problem) return { ok: false, [problem]: true, error: problem === 'gone' ? 'ROOM_NOT_FOUND' : 'NOT_IN_ROOM' };
+    // A clock held while nobody was here (SV3) runs again: someone is back.
+    await this.thaw();
 
     // Taking someone out needs to know who is connected, which only the room knows.
     if (action === 'kick') return this.kick(pid, payload, ws);
@@ -952,7 +985,8 @@ export class Room extends DurableObject {
     if (memory && Object.keys(memory.changed).length) {
       this.memoryStub().write(memory.changed).catch(() => {});
     }
-    if (stopTaps && this.env.WORDS) {
+    // Not a robot test room's (SV4): the owner reads this log to grow the Stop dictionary.
+    if (stopTaps && this.env.WORDS && !next._test) {
       this.wordsStub().add(stopTaps).catch(() => {});
     }
     // How often each game is played (the improvement plan's numbers): a game
@@ -1001,8 +1035,10 @@ export class Room extends DurableObject {
     if (!wasOnline) {
       this.broadcast();
       await this.reportLive();
+      if (!this.room) return { ok: true, gone: true };   // the room went while the live count was told (SV9)
       await this.scheduleAlarm(Date.now() + ONLINE_WINDOW_MS + 1000);
     }
+    await this.thaw();
     const online = this.onlineIds();
     if (Number(version) === this.room.version) {
       return { ok: true, same: true, version: this.room.version, online: [...online], hostAway: this.hostAway(online) };
@@ -1183,7 +1219,11 @@ export class Room extends DurableObject {
     if (!wasOnline || (pid === this.room.hostId && this.awayShown)) {
       this.broadcast({ skip: server });
       await this.reportLive();
+      // The last one out may have left (and the room gone) while the live count was told (SV9).
+      if (!this.room) return new Response(null, { status: 101, webSocket: client });
     }
+    // A clock held while nobody was here (SV3) runs again: someone is back.
+    await this.thaw();
     // The host's socket is watched: the alarm looks again when it would fall silent.
     if (pid === this.room.hostId) await this.scheduleAlarm(Date.now() + (this.room.game ? HOST_QUIET_MS : SOCKET_SILENT_MS) + 1000);
     // Someone else back while the host is gone: the alarm counts the handover from now on (with
@@ -1346,6 +1386,7 @@ export class Room extends DurableObject {
     this.save(true);
     this.broadcast({ leaving: ws });
     await this.reportLive(ws);
+    if (!this.room) return;   // the room went while the live count was told (SV9)
     // The stand-ins' moment first; the alarm then waits for the handover.
     if (pid === this.room.hostId) await this.scheduleAlarm(this.room.lastSeen[pid] + HOST_STAND_IN_MS + 500);
     // A game may have a clock that starts when a phone goes (the duels' «خسران غياب»: roomDeadline reads lastSeen).

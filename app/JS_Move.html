@@ -230,6 +230,8 @@ function moveHere() {
   const app = { lang: appState.lang, gameLang: appState.gameLang || 'auto', isDarkMode: !!appState.isDarkMode };
   // The chess rating against the computer, to say whether this phone has rated games (audit 7 Oct 2026, D1).
   if (appState.shatranj && appState.shatranj.rating) app.chessRating = appState.shatranj.rating;
+  // العرّاف's record, so the merge keeps the bigger one (O3).
+  if (appState.oracleRecord) app.oracleRecord = appState.oracleRecord;
   here.gameTrackerState_v1 = JSON.stringify(app);
   return here;
 }
@@ -270,6 +272,8 @@ function moveApply(write) {
   if ('ashryMotion' in write) applyMotionPref();
   if ('ashryColorShapes' in write && typeof applyColorShapes === 'function') applyColorShapes();   // (audit 7 Oct 2026, D4)
   if (app && app.chessRating) moveApplyChessRating(app.chessRating);
+  // In appState itself (oracleRecord() in the oracle's chunk reads it there); saved just below.
+  if (app && app.oracleRecord && moveOracleOk(app.oracleRecord)) appState.oracleRecord = { played: app.oracleRecord.played, won: app.oracleRecord.won };
   if (app) {
     if (app.gameLang && app.gameLang !== appState.gameLang) { appState.gameLang = app.gameLang; runLanguageHooks(); }
     if (typeof app.isDarkMode === 'boolean' && app.isDarkMode !== !!appState.isDarkMode) toggleDarkMode();

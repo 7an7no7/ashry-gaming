@@ -522,7 +522,10 @@ keep it for good). "Online" is a socket heard from in the last 70 seconds (its
 last auto-answered ping, `getWebSocketAutoResponseTimestamp`, or its open
 time): a phone that died without closing its socket used to count as online
 forever, so the handover never started. The alarm closes silent sockets and
-watches the host's, so a room with a connected host wakes about every 70s. A
+watches the host's, so a room with a connected host wakes about every 25 s while a game
+is on and every 50 s in the hub (timed from the host's last ping). A room nobody has been in
+for 5 minutes holds its game clock (`frozen()` / `thaw()` in room.js, never during برنامج
+السهرة); the first phone back starts it again within a second. A
 timeout that throws is not retried for 30s (`failedDeadline`), so a bug can't
 spin the alarm on the free plan - and neither is a timeout that ran but left
 the same deadline in the past. The alarm is never set less than a second
@@ -797,6 +800,9 @@ Each one in full - what happened, why, and the fix - is in `notes/traps.md` (mov
 - A margin rule on `.row > * + *` loses to the item's own `margin: 0`.
 - An isolate inside an isolate hides its letters from the outer one.
 - The scratchpad is shared by every agent of a session.
+- A probe's needle must be whole: `"x":3,"y":4` matches inside `"y":45`.
+- A vote that falls back to the host can ask the writer about their own word, or a TV with no buttons.
+- A cycle in chunk dependencies must not be walked both ways.
 - The i18n check used to read every `t.x` as a translation.
 - Tailwind scans comments too.
 - A room frame rebuilt with `innerHTML` takes its canvas with it.

@@ -364,7 +364,8 @@ const laserReveal = (room) => {
   // The next round's arena: smaller each round to the floor; past it, after two rounds with
   // nobody hit, smaller again every round until someone is (sudden death).
   const quiet = s.hit.length ? 0 : (s.quiet || 0) + 1;
-  const floorK = LASER_K_SUDDEN_MIN_OF[s.map] || LASER_K_SUDDEN_MIN;
+  // With the turret in the middle, below 0.25 no spot leaves a body clear of it (hex and circle went to 0.17).
+  const floorK = Math.max(LASER_K_SUDDEN_MIN_OF[s.map] || LASER_K_SUDDEN_MIN, s.turret ? 0.25 : 0);
   if (s.opts.pieces) {
     // The falling floor: the arena keeps its size; the cracked tiles fall at the end of the reveal.
     s.kNext = s.k;
@@ -567,6 +568,14 @@ ROOM_RULES.laser = {
     }
     if (action === 'ready') {
       if (s.phase !== 'hide' || staleTap(payload, 'round', s.round) || !standing || !mine || mine.ghost) return;
+      // «جاهز» carries the spot it was pressed on: over HTTP (no socket) a separate place could land
+      // after the ready that closed the hiding, and the player fired from where they stood before.
+      if (payload.on !== false && payload.x !== undefined && payload.x !== null) {
+        const p = laserFit(laserArena(s), payload.x, payload.y);
+        mine.x = p.x; mine.y = p.y; mine.a = laserAngle(payload.a);
+        if (payload.a2 !== undefined && payload.a2 !== null) mine.a2 = laserAngle(payload.a2);
+        laserShareMates(room);
+      }
       mine.ready = payload.on !== false;
       mine.touched = true;
       laserCheckReady(room);

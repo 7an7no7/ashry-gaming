@@ -28,11 +28,16 @@ const HESBA_GRACE_MS = 1500;   // an answer sent at a phone's 0:00 still on its 
 /** Everyone dealt in who is still here. */
 const hesbaSeated = (room) => activeRoster(room, (room.shared || {}).roster);
 
-/** The night's board: rounds won, best first; the closest answers break a tie. */
+/** The night's board: rounds won, best first; the closest answers break a tie. Everyone dealt
+    in who is still here (a leaver stays on the roster, so the night banks them as played). `tie`
+    carries the tie-break to the night's places (boardRowKey), so they rank as the board shows. */
 const hesbaBoard = (room) => {
   const s = room.shared || {};
-  return (s.roster || []).map(pid => ({ id: pid, name: roomPlayerName(room, pid), score: (s.wins || {})[pid] || 0, exact: (s.exacts || {})[pid] || 0, off: (s.offs || {})[pid] || 0 }))
-    .sort((a, b) => b.score - a.score || b.exact - a.exact || a.off - b.off);
+  return hesbaSeated(room).map(pid => {
+    const exact = (s.exacts || {})[pid] || 0;
+    const off = (s.offs || {})[pid] || 0;
+    return { id: pid, name: roomPlayerName(room, pid), score: (s.wins || {})[pid] || 0, exact, off, tie: exact * 1000000 - off };
+  }).sort((a, b) => b.score - a.score || b.exact - a.exact || a.off - b.off);
 };
 
 /** Deals round `round`: new numbers and target, nobody has sent, the clock started. */
@@ -65,9 +70,17 @@ const hesbaClose = (room, exactBy) => {
   s.wins = s.wins || {}; s.exacts = s.exacts || {}; s.offs = s.offs || {};
   winners.forEach(pid => { s.wins[pid] = (s.wins[pid] || 0) + 1; });
   ids.forEach(pid => { if (sent[pid].d === 0) s.exacts[pid] = (s.exacts[pid] || 0) + 1; s.offs[pid] = (s.offs[pid] || 0) + sent[pid].d; });
+  // A round with no answer counts as the farthest (the target itself): sending nothing used to
+  // add 0 and rank above a player who tried.
+  hesbaSeated(room).forEach(pid => { if (!sent[pid]) s.offs[pid] = (s.offs[pid] || 0) + (s.target || 0); });
   // The way: the exact winner's own steps, else one the solver found.
   const own = exactBy && room.secrets[exactBy] ? hesbaWayOf(s.nums, room.secrets[exactBy].steps) : null;
-  s.result = { winners, off, exact: off === 0, way: own || (room._hesba || {}).way || [], wayOf: own ? exactBy : null, at: exactBy ? sent[exactBy].at : null };
+  // Names and the number are kept here: the banner must still read right if a winner leaves.
+  s.result = {
+    winners, names: winners.map(pid => roomPlayerName(room, pid)), v: winners.length ? sent[winners[0]].v : null,
+    off, exact: off === 0, way: own || (room._hesba || {}).way || [], wayOf: own ? exactBy : null,
+    wayName: own ? roomPlayerName(room, exactBy) : '', at: exactBy ? sent[exactBy].at : null
+  };
   room.secrets = {};
   room._hesba = null;
   s.endsAt = null;
@@ -149,10 +162,10 @@ ROOM_RULES.hesba = {
     const s = room.shared;
     if (!s || !s.roster || s.phase === 'gameover') return;
     if (s.roster.indexOf(playerId) === -1) return;
-    // Their answer goes with them, and their place on the board (a board is the roster's).
-    if (s.sent) delete s.sent[playerId];
+    // A live round loses their answer; a reveal keeps it (the round is already settled). They stay
+    // on the roster, so the night banks them as played; the board shows only who is still here.
+    if (s.sent && s.phase === 'play') delete s.sent[playerId];
     delete room.secrets[playerId];
-    s.roster = s.roster.filter(id => id !== playerId);
     if (!hesbaSeated(room).length) { if (s.phase === 'play') hesbaClose(room, null); s.phase = 'gameover'; room.phase = 'gameover'; }
     s.board = hesbaBoard(room);
   }

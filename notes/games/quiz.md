@@ -297,3 +297,5 @@ are, with the log line for `notes/log.md`:
 >   editor and the sheet in the screen test.
 
 - **The audit of 1 Oct 2026:** `/pack/answer` gives one answer per address every 6 s (`PackStore.answer`, kept in the pack instance's memory); the team board waits and asks again. It slows a script reading every answer before the night; it cannot stop someone playing the board through beforehand (an owner's call left as built).
+
+- 12 Dec 2026 (the audit of 11 Dec, TQ1): a quiz edited and not saved is not offered to a room: the lobby's «الأسئلة» list shows it «(احفظها الأول)» and disabled, `packRoomPick` gives '' for it, and the sheet's «غرفة» and «الجرس» are disabled with a line saying to save first (`qm_sheet_unsaved`) - the server deals the last saved version, so the room used to mark the old right answers.

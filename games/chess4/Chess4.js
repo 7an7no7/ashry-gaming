@@ -472,6 +472,9 @@ function chess4Play(g, move) {
   if (mv === undefined) return null;
   // Who is in check before, to tell whose move gave a check.
   const before = CHESS4_SEATS.map(t => t !== s && chess4InCheckPos(p, t));
+  // Who attacks each king (a bit per seat), before the move: the check changes hands only when that set does.
+  const atk = (pos, t) => CHESS4_SEATS.reduce((m, u) => (u !== t && !pos.out[u] && chess4Attacked(pos.b, pos.kings[t], 1 << u) ? m | (1 << u) : m), 0);
+  const was = CHESS4_SEATS.map(t => (t !== s && before[t] ? atk(p, t) : 0));
   const san = chess4San(p, mv);
   const piece = p.b[mf];
   const u = chess4Make(p, mv, s);
@@ -488,10 +491,12 @@ function chess4Play(g, move) {
     const now = chess4InCheckPos(p, t);
     if (now) {
       checks++;
-      // Whoever's move gives the check now: an older checker keeps it only while
-      // their piece still attacks the king and this move adds no check of its own.
+      // Whoever's move gives the check now: an older check keeps its giver while the
+      // set of attackers is unchanged - a bystander's move between a discovered check
+      // and the mate doesn't take it (chess4.md: "for a discovered check, the player who
+      // moved"); a check this move adds, or one it takes away, makes it the mover's.
       const old = g.giver[t];
-      if (!before[t] || old < 0 || g.out[old] || chess4Attacked(p.b, p.kings[t], 1 << s) || !chess4Attacked(p.b, p.kings[t], 1 << old)) g.giver[t] = s;
+      if (!before[t] || old < 0 || g.out[old] || atk(p, t) !== was[t]) g.giver[t] = s;
     }
     else g.giver[t] = -1;
   });

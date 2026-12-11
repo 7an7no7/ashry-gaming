@@ -45,7 +45,8 @@ function hxBest(b, target) {
 
 /**
  * A tap on slot k. Returns what happened: '' (nothing), 'sel', 'bad' (a step that isn't
- * whole), or { merged: newPlace, si, sj } when two tiles merged.
+ * whole), 'big' (a + or × past HESBA_CAP: the only way those fail), or { merged: newPlace, si, sj }
+ * when two tiles merged.
  */
 function hxTap(b, k) {
   if (b.slots[k] === null || b.slots[k] === undefined) return '';
@@ -55,7 +56,7 @@ function hxTap(b, k) {
   const pool = hxPool(b);
   const i = b.slots[b.sel], j = b.slots[k];
   const ord = hesbaOrder(pool[i], b.op, pool[j]);
-  if (!ord) return 'bad';
+  if (!ord) return b.op === '*' || b.op === '+' ? 'big' : 'bad';
   const step = ord[2] ? [j, b.op, i] : [i, b.op, j];
   const si = b.sel;
   b.steps.push(step);
@@ -240,7 +241,7 @@ function hxStyle() {
 .hx-strip__f { position: relative; margin-inline-start: -0.45rem; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface-solid); opacity: .55; }
 .hx-strip__f:first-child { margin-inline-start: 0; }
 .hx-strip__f.is-sent { opacity: 1; }
-.hx-strip__f.is-sent::after { content: '✓'; position: absolute; inset-block-end: -3px; inset-inline-end: -3px; width: .9rem; height: .9rem; border-radius: 50%; background: var(--success-btn); color: var(--success-on); font-size: 9px; font-weight: 900; display: grid; place-items: center; }
+.hx-strip__f.is-sent::after { content: '✓'; position: absolute; inset-block-end: -3px; inset-inline-end: -3px; width: 1rem; height: 1rem; border-radius: 50%; background: var(--success-btn); color: var(--success-on); font-size: .6rem; font-weight: 900; display: grid; place-items: center; }
 .hx-strip__f .hx-face { width: 1.6rem; height: 1.6rem; }
 .hx-strip__txt { font-size: var(--fs-xs); color: var(--text-2); font-weight: var(--fw-semi); line-height: 1.3; }
 .hx-strip__hearts { letter-spacing: 1px; font-size: var(--fs-body); }

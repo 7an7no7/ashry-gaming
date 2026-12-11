@@ -35,7 +35,7 @@ function setBuzzerPenalty(on) {
    between its arrival less 400 ms and its arrival, and lets a press go ahead of another
    only while that one is under BZ_SETTLE_MS old (rooms/RoomShared.js); until the first in line
    has settled, this phone says «ضغطت!» rather than a place that may still change. */
-const bzLocal = { clockFor: '', settleTimer: null };
+const bzLocal = { clockFor: '', settleTimer: null, toggleAt: 0 };
 
 /** The server's time now, as fairly as this phone can tell it. */
 function bzServerNow() {
@@ -165,7 +165,7 @@ ROOM_GAMES.buzzer = {
           </div>
           <div class="talk__pair">
             <button class="btn btn--ghost btn--sm" onclick="roomAct('reset', { round: ${Number(s.round) || 1} })">🔄 ${escapeHTML(t.bz_reset || '')}</button>
-            <button class="btn btn--ghost btn--sm" onclick="roomAct('${armed ? 'lock' : 'arm'}')">${armed ? '🔒 ' + escapeHTML(t.bz_lock_short || '') : '🔔 ' + escapeHTML(t.bz_arm_short || '')}</button>
+            <button class="btn btn--ghost btn--sm" onclick="bzToggleTap('${armed ? 'lock' : 'arm'}', '${jsStringAttr(s.phase || '')}')">${armed ? '🔒 ' + escapeHTML(t.bz_lock_short || '') : '🔔 ' + escapeHTML(t.bz_arm_short || '')}</button>
             <button class="btn btn--ghost btn--sm" onclick="tvBackToHub()">${escapeHTML(t.room_another_game || '')}</button>
           </div>
         </div>`;
@@ -215,6 +215,19 @@ function bzAdjust(id, delta, was) {
 /** «تصفير النقاط» wipes the whole evening's tally: asked first (the phone and the TV). */
 /* The host's ✓ صح / ✗ غلط: the pair greys and the tapped one stays pressed until
    the server answers (the owner, 8 Oct 2026: felt slow); a refusal gives them back. */
+/**
+ * «🔒 قفل» / «🔔 افتح», one button in one place: the second tap of a double tap
+ * used to land on the redrawn other half and re-arm the buzzers it had just locked.
+ * The phase it was drawn for goes with it (the server drops a stale one), and a
+ * second toggle within a moment of the first is the same tap.
+ */
+function bzToggleTap(action, phase) {
+  const now = Date.now();
+  if (now - bzLocal.toggleAt < 700) return;
+  bzLocal.toggleAt = now;
+  roomAct(action, { phase: phase });
+}
+
 function bzVerdictTap(kind, id, btn) {
   const pair = btn && btn.closest('.room-bar__pair');
   const btns = pair ? [...pair.querySelectorAll('.btn')] : [];
@@ -322,10 +335,11 @@ function bzTvFlood(state) {
 function pressBuzzer(btn, round) {
   // The press time first, before anything else this tap does.
   const at = Math.round(bzServerNow());
+  const label = btn ? btn.querySelector('.bz-button__label') : null;
+  const was = label ? label.textContent : '';
   if (btn) {
     btn.classList.add('is-pressed');
     btn.disabled = true;
-    const label = btn.querySelector('.bz-button__label');
     const t = TRANSLATIONS[appState.lang] || {};
     if (label && t.bz_pressed) label.textContent = t.bz_pressed;
   }
@@ -340,7 +354,13 @@ function pressBuzzer(btn, round) {
   }
   // The question it was pressed for: a late press can't lead the next one.
   // And when it was pressed: the line is by that, not by arrival.
-  roomAct('buzz', round ? { round: round, at: at } : { at: at });
+  roomAct('buzz', round ? { round: round, at: at } : { at: at }).then(ok => {
+    // Not taken (a lost socket, the timeout): the button comes back for another press.
+    if (ok || !btn || !btn.isConnected) return;
+    btn.classList.remove('is-pressed');
+    btn.disabled = false;
+    if (label) label.textContent = was;
+  });
 }
 
 /* --- «اعمل مسابقتك» on the buzzer (30 Sep 2026) ----------------------------------------

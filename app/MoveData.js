@@ -62,7 +62,7 @@ const MOVE_KEYS = {
   ashryPlayed_v1: 'set',             // the games this phone has started (readPlayed / markPlayed, JS_Catalog.html): both
   ashryRecent_v1: 'recent',          // the home's recent row: this phone's first
   ashryOptions_v1: 'options',        // every setup's remembered choices: where this phone has none
-  gameTrackerState_v1: 'app',        // the theme, the language, the games' language, the chess rating (nothing else of it)
+  gameTrackerState_v1: 'app',        // the theme, the language, the games' language, the chess rating, العرّاف's record (nothing else of it)
   ashrySnakesMaps_v1: 'snakesMaps',  // «خرايطنا»: both, by id, the newest 12 (audit 7 Oct 2026, D1)
   ashryMotion: 'pref',
   ashryColorShapes: 'pref',
@@ -87,6 +87,8 @@ const MOVE_RECENT_KEEP = 6;      // RECENT_MAX, JS_Catalog.html
 const MOVE_SNAKES_MAPS_KEEP = 12; // SNK_MAPS_MAX, JS_Snakes.html
 /** A chess rating worth moving: rated games played ({ r, n }, appState.shatranj.rating). */
 const moveChessRatingOk = (x) => moveIsObj(x) && typeof x.r === 'number' && typeof x.n === 'number' && x.n > 0;
+/** العرّاف's record («عرف N من M مرة», appState.oracleRecord): a real one has games in it. */
+const moveOracleOk = (x) => moveIsObj(x) && Number.isInteger(x.played) && x.played > 0 && Number.isInteger(x.won) && x.won >= 0 && x.won <= x.played;
 
 const moveExpired = (at, now) => !(Number(at) > 0) || now - Number(at) > MOVE_TTL_MS;
 
@@ -136,6 +138,8 @@ function moveCollect(read, opts) {
       Object.keys(MOVE_APP_FIELDS).forEach((f) => { if (f in st && st[f] !== defaults[f]) keep[f] = st[f]; });
       // The chess rating against the computer travels too, once rated games made it (audit 7 Oct 2026, D1).
       if (moveIsObj(st.shatranj) && moveChessRatingOk(st.shatranj.rating)) keep.chessRating = { r: st.shatranj.rating.r, n: st.shatranj.rating.n };
+      // And العرّاف's record (audit 11 Dec 2026, O3).
+      if (moveOracleOk(st.oracleRecord)) keep.oracleRecord = { played: st.oracleRecord.played, won: st.oracleRecord.won };
       if (!Object.keys(keep).length) return;
       v = JSON.stringify(keep);
     }
@@ -461,6 +465,11 @@ function moveMerge(here, incoming, opts) {
       // The chess rating: taken only by a phone with no rated games of its own (audit 7 Oct 2026, D1).
       if (moveChessRatingOk(b.chessRating) && !moveChessRatingOk(out.chessRating)) {
         out.chessRating = { r: b.chessRating.r, n: b.chessRating.n }; got.bests++; changed = true;
+      }
+      // العرّاف's record: the one with more games played (a record isn't added up: the
+      // same games may be in both).
+      if (moveOracleOk(b.oracleRecord) && (!moveOracleOk(out.oracleRecord) || b.oracleRecord.played > out.oracleRecord.played)) {
+        out.oracleRecord = { played: b.oracleRecord.played, won: b.oracleRecord.won }; got.bests++; changed = true;
       }
       if (changed) put(k, out);
     }

@@ -170,7 +170,8 @@ function rxFocusRound(p1, p2, msg1, msg2, L) {
 
 /** The clock starts when the green is on the screen, not when it was asked for: a frame later (no fade on go). */
 function rxClockFromPaint(r) {
-    r.startTime = performance.now();
+    // greenSetAt: when the green was asked for. A press from before it is a false start.
+    r.greenSetAt = r.startTime = performance.now();
     requestAnimationFrame(() => requestAnimationFrame(() => { if (r.status === 'ready') r.startTime = performance.now(); }));
 }
 
@@ -186,6 +187,13 @@ function handleReactionTap(player, at) {
         clearTimeout(r.fakeEndId);
         showReactionResult(player === 1 ? 2 : 1, 0, true, player, false, r.fakeSeen);
         return;
+    }
+
+    // A finger that went down on red, its event only handled after the green was set:
+    // a false start, not a win in 0 ms.
+    if (r.status === 'ready' && typeof at === 'number' && typeof r.greenSetAt === 'number' && at < r.greenSetAt) {
+        r.status = 'waiting';
+        return handleReactionTap(player, at);
     }
 
     if (r.status === 'ready') {

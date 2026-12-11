@@ -46,7 +46,7 @@ Phases (`program.phase`; every change raises `seq`, which the host's taps carry)
 | `between` | the line-up (`at: -1`) or the table between two games; the room in its lobby, no game | 8 s (`PROGRAM_FIRST_MS`), then 10 s (`PROGRAM_BETWEEN_MS`) |
 | `waiting` | the next game chosen but its start refused (sides to pick, too few people, a category): the room in that game's lobby, the host presses Start as ever | none |
 | `playing` | the game on; `programSync` looks for its end after every move and clock | the game's own |
-| `result` | the game over and banked, its own result still up | 9 s (`PROGRAM_RESULT_MS`, more for الشاهد، المزاد، مافيا، ارسم واكتب) |
+| `result` | the game over and banked, its own result still up | 6 s (`PROGRAM_RESULT_MS`; 9 s for الشاهد، المزاد، مافيا، ارسم اللي بتسمعه: `PROGRAM_RESULT_LONG`) |
 | `final` | the finale, until the host closes it | none |
 
 - **Dealing a game** (`programDealNext`): `chooseGame` then `start` with the saved payload,
@@ -60,7 +60,7 @@ Phases (`program.phase`; every change raises `seq`, which the host's taps carry)
   the skip (or «لعبة أخرى») that deal it, as `_packIn` - it used to wait with "not found".
 - **The end of a game** (`programGameOver`): `roomGameIsOver` (gameover / over, a
   tournament's end, the one-round spy games' result), plus the games with no end of their
-  own, ended after `PROGRAM_ROUNDS`: لو خيروك، مين أكثر واحد، موجة، كلمة واحدة، القنبلة 5,
+  own, ended after `PROGRAM_ROUNDS`: لو خيروك، مين أكثر واحد، كلمة واحدة، القنبلة 5,
   فيبج 4, الجرس 10 questions, ارسم وخمّن one turn each (6 at most); من أنا؟ after its
   round, أتوبيس كومبليت at `done`, ارسم واكتب after the last chain.
   الحرباء is not over while «مين فضحها؟» waits (`shared.blamePending`), so its −1 is in
@@ -167,8 +167,9 @@ Phases (`program.phase`; every change raises `seq`, which the host's taps carry)
 ## Decided while building (open to change, each one place)
 
 - **3 to 8 games** (`PROGRAM_MIN_GAMES`, `PROGRAM_MAX_GAMES`): the owner said 3 to about 6.
-- **The pauses**: the line-up 8 s, a game's result 9 s (12 s for الشاهد، المزاد، مافيا; 6 s for
-  ارسم واكتب, whose reveal the host walks through), the table 10 s.
+- **The pauses**: the line-up 8 s, a game's result 6 s (9 s for الشاهد، المزاد، مافيا، ارسم اللي بتسمعه;
+  6 s for ارسم واكتب, whose reveal the host walks through), the table 10 s (shortened by the owner
+  on 8 Oct 2026, felt slow: `PROGRAM_RESULT_MS`, `PROGRAM_RESULT_LONG` in `RoomProgram.js`).
 - **A co-op game is everyone first: 5 each**, no first places counted - the tie rule applied
   to a game nobody wins against anybody. **A finished game with everyone level** (a vote game
   that keeps no score, a trivia nobody got right) is the same. **A game cut short before
@@ -277,7 +278,10 @@ Phases (`program.phase`; every change raises `seq`, which the host's taps carry)
   opens the same builder on the games still to come (`progEditOpen`: `prog.edit = { seq, played,
   list }`, the phone's own draft left alone - `progDraftLoad` / `progDraftSave` follow `prog.edit`):
   add, remove, reorder, a game's ⚙️ options; «احفظ وكمّل». The program stands still while the sheet
-  is open (the editor sends `programPause` and takes it back on «إلغاء», `progEditEnd`). The server's
+  is open (the editor sends `programPause` and takes it back on «إلغاء», `progEditEnd`). Closed any
+  other way (the phone's back, the edge swipe, Escape: `closeModal` straight), it does the same
+  (`progWatchClose`, a watch on the sheet's `hidden`, audit of 11 Dec 2026): the count goes on and an
+  open options pane is kept, as «إلغاء» keeps it; it used to stay «متوقف» on every screen. The server's
   `programEdit { seq, games }` (host, `between` only, stale `seq` refused with a message): each coming
   game is `{ keep: i }` - one of the program's own still to come, its saved options kept (they never
   leave the server) - or `{ id, opts }` (new, or one whose options were opened); the games played

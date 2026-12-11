@@ -107,6 +107,8 @@ const quizAction = (room, playerId, action, payload) => {
   if (action === 'guess') {
     // Typed for a card that has since closed: never judged against the next one.
     if (staleTap(payload, 'qIndex', s.qIndex)) return;
+    // Already in: a re-send after a lost reply is fine even once the card has closed.
+    if (room._answers && room._answers[playerId]) return;
     if (s.phase !== 'answering') throw new Error('انتهى وقت الإجابة');
     if ((s.roster || []).indexOf(playerId) === -1) throw new Error('لست ضمن هذه الجولة');
     const text = String((payload && payload.text) || '').trim().slice(0, 60);
@@ -155,6 +157,7 @@ const quizAction = (room, playerId, action, payload) => {
   if (action === 'pick') {
     // One of the three choices (612): right is half the points, wrong spends the answer.
     if (staleTap(payload, 'qIndex', s.qIndex)) return;
+    if (room._answers && room._answers[playerId]) return;   // a re-send, as in guess
     if (s.phase !== 'answering' || !Array.isArray(s.choices)) throw new Error('انتهى وقت الإجابة');
     if ((s.roster || []).indexOf(playerId) === -1) throw new Error('لست ضمن هذه الجولة');
     const i = Number(payload && payload.i);

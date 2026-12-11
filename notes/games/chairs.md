@@ -245,3 +245,4 @@ the TV block of الكراسي; `TV_GAMES.chairs.frame`, `mchOverHtml(state, s, 
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec): a sit made while the phone still played the music says so (`music: true`) and is out for sitting early even when it lands after the stop (it used to get 120 ms and the first chair). A sit the server never got (a lost socket, the timeout) gives the button back.

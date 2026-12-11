@@ -44,7 +44,13 @@ Moved from GEMINI.md on 30 Sep 2026. GEMINI.md keeps the rules that apply to eve
       no money moves, it touches another player, it touches only you, luck
       decides, something shiny, something alive), "one of these two / three",
       a treasure's "more / less than …", and "the same kind as the last box /
-      not". Every phone gets a different one, strong and weak mixed
+      not". "Money moves" and "it touches another player" are never dealt for
+      the scorpion or the bill (the audit of 11 Dec 2026): a winner who bid all
+      they had («كله») has nothing left for them, so nothing moves; "it
+      touches another player" is the thief's alone now and the strongest.
+      The result line says what really went: «مامعهوش ولا جنيه يدفعه», «دفع
+      كل اللي معاه: N» when the money ran out on the way round, «العقرب ملقاش
+      حاجة يطفّشها». Every phone gets a different one, strong and weak mixed
       (`boxDealClues`), so the table has to pool them - and lies.
     - **The clock**: a minute of talk (`BOX_TALK_MS`), then 20 more seconds
       of «آخر نداء» (`BOX_LAST_CALL_MS`); a bid can be sent at any time in
@@ -55,8 +61,12 @@ Moved from GEMINI.md on 30 Sep 2026. GEMINI.md keeps the rules that apply to eve
       pass**. Nobody bidding anything opens the box with nobody taking it.
     - **A tie goes to the poorer of the tied, then by lot** (said on every
       screen: «تعادل! راح للي فلوسه أقل» / «تعادل! والقرعة اختارت»).
-    - **The opening is 10.6 s** (`BOX_SHOW_MS`) and **the next box comes by
-      itself 6 s after it** (`BOX_AFTER_MS`, a countdown on every screen);
+    - **The opening is 8.5 s** (`BOX_SHOW_SHORT_MS`; the scorpion's 10.6 s,
+      `BOX_SHOW_MS`, via `result.showMs`) and **the next box comes by itself
+      3.5 s after it** (`BOX_AFTER_MS`, a countdown on every screen);
+      with motion off the still last frame is drawn at once, but the lines
+      and the host's «next box» still wait for the show's end (the server
+      takes «next» only then);
       the host can move on sooner once the show is done. The strips'
       money keeps the old numbers until the next box, so nothing tells the
       table before the show does.
@@ -120,7 +130,10 @@ computer players, the TV optional.
     sessionStorage so a reload comes back to it): the clue on a
     `.hold-card` (hold to read), the bid (one big number, − / +, the chips
     +50, +100, all in and zero, «أكّد المزايدة 🔒»), then waiting with who has
-    bid as ticked avatars; during the opening a cropped view of the studio
+    bid as ticked avatars (a wait with no bid on the server and none on its
+    way - a reload mid-send, a bid answered without counting - goes back to
+    the bid; «أكّد» does nothing once the last call's clock reads 0;
+    «عرض الحاج»'s two buttons come back if the answer didn't get there); during the opening a cropped view of the studio
     (`bx-stage--crop`) with the bids as chips. The opened boxes are a strip
     of icons (`bxOpenedHtml`); the end is the podium and the board.
   - **The TV** (`TV_GAMES.box`) is the whole studio as big as the screen

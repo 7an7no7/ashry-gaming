@@ -354,9 +354,12 @@ const skullFlip = (room, me, target) => {
     const skull = faces.indexOf(SKULL_FACE) !== -1;
     f.got += skullCount(faces, skullIsFlower);
     skullEvent(room, 'flipOwn', { pid: me, faces: faces });
-    if (skull) { skullBetLost(room, me); return; }
-    if (f.got >= f.n) { skullBetWon(room); return; }
-    skullStartTurn(room, me);
+    if (skull) skullBetLost(room, me);
+    else if (f.got >= f.n) skullBetWon(room);
+    else { skullStartTurn(room, me); return; }
+    // The round ended on the own pile: the phones turn its discs one by one (sklRevealWait, 620 ms each
+    // + 700) before the result rises, so the next round waits that long too, or the table had ~1 s to read it.
+    if (s.phase === 'result' && s.nextAt) s.nextAt += faces.length * 620 + 700;
     return;
   }
   if (who === me) throw new Error('أقراصك اتقلبت خلاص');

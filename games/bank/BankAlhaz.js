@@ -558,7 +558,9 @@ const bankDraw = (g, priv, pid, deck, rnd) => {
     if (c.each > 0) {
       // Everyone gives: whoever is short raises it (sold back, mortgaged) or goes bankrupt to them.
       others.forEach(o => {
-        if (g.out.indexOf(o) !== -1) return;
+        // A bankruptcy can end the game mid-loop (only computer players left: bankFinish froze the
+        // worth and the places), and nobody pays after that.
+        if (g.phase !== 'play' || g.out.indexOf(o) !== -1) return;
         if ((g.cash[o] || 0) < c.each) bankRaise(g, o, c.each);
         if ((g.cash[o] || 0) >= c.each) { g.cash[o] -= c.each; g.cash[pid] += c.each; }
         else bankGoBankrupt(g, priv, o, pid);

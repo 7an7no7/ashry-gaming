@@ -48,3 +48,4 @@ program always did.
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+- 12 Dec 2026 (the audit of 11 Dec): «لعبة جديدة» tapped twice rotates the spymasters once (the second tap lands in the lobby and does nothing). The clock says «الوقت خلص» at the server's `endsAt` itself (a timer by `roomServerNow()`) and a state in the server's grace no longer repaints it as 0:00 (`cnLocal.endedFor`).

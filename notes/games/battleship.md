@@ -266,6 +266,17 @@ Decided here (open to change):
   the sea is shown or made), and goes at a touch or after 4.5 s; turning a ship counts as
   having seen it (`bsTipSeen`).
 
+## The audit of 11 Dec 2026: fixed
+
+- **A tournament phone that looked at another match can fire again** (BS1): `bsRoomNoteShot` knows the game
+  on screen (`seenGame`: code, `tourMid`, round, `dealId`); a new one resets what was seen and clears a
+  shell or sweep "in flight" (a fresh sea never lands one). A shell in flight lands by itself after 4 s at
+  most, as a sweep does.
+- **The TV shows no radar count in a tournament** (BS2): the room's `screenOnly` is cleared when a
+  tournament starts or ends (`RoomTournament.js`), and `bsRoomCountOf` gives a screen no count in a match.
+- **A refused or timed-out shot or sweep keeps its square aimed** (BS3, `bsRoomGiveAimBack`): one tap fires
+  again.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

@@ -1911,7 +1911,7 @@ body.is-tv-view .hm-misses i { width: 1.4vmin; height: 1.4vmin; border-width: 0.
   .snk-strip:not(.snk-strip--teams) .snk-chip__who { align-items: center; max-width: 100%; }
   .snk-strip:not(.snk-strip--teams) .snk-chip__name { max-width: 100%; font-size: 0.75rem; }
   .snk-strip:not(.snk-strip--teams) .snk-chip__name small { display: none; }
-  .snk-strip:not(.snk-strip--teams) .snk-chip__sq { font-size: 0.6875rem; }
+  .snk-strip:not(.snk-strip--teams) .snk-chip__sq { font-size: var(--fs-xs); }
   #view-room-snakes [data-room-strip]:not(:has(.is-away)) { display: none; }
   .snk-bar__roll { min-width: 46%; }
 }
@@ -2351,6 +2351,8 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
    ========================================================================== */
 .play-exit-row { display: flex; justify-content: center; padding-block: var(--sp-3) var(--sp-1); }
 .view--fill > .play-exit-row { flex: none; padding-block: var(--sp-2) 0; }
+/* كلمة واحدة's final card has its own «خروج» beside «العب تاني»: one is enough. */
+#view-play-justone:has(#jo-final-score) > .play-exit-row { display: none; }
 
 /* ==========================================================================
    70. A POPUP SHUTS THE PAGE BEHIND IT (7 Oct 2026, the owner's pick C3):
@@ -2427,7 +2429,10 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
 .home-cont__chev { flex: none; color: var(--accent-ink); font-size: 0.7rem; }
 
 /* 1210: how many games each chip leaves; one that leaves none is dimmed. */
-.filter-chip__n { font-size: 0.78em; font-weight: 700; opacity: 0.72; margin-inline-start: 0.125rem; }
+/* The count at the 12px floor in the quieter text colour (it was 0.78em at 72% opacity:
+   10.8px, and 2:1 on the selected chip); on the selected chip it takes the chip's own ink. */
+.filter-chip__n { font-size: var(--fs-xs); font-weight: var(--fw-semi); color: var(--text-2); margin-inline-start: 0.125rem; }
+.filter-chip.is-active .filter-chip__n { color: inherit; }
 .filter-chip__n:empty { display: none; }
 .filter-chip.is-none:not(.is-active) { opacity: 0.45; }
 /* On a phone the chips are two wrapped rows at most (section 39): the count is a
@@ -2441,15 +2446,15 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
     z-index: 1;
     display: inline-grid;
     place-items: center;
-    min-width: 1.05rem;
-    height: 1.05rem;
+    min-width: 1.25rem;
+    height: 1.25rem;
     margin: 0;
     padding-inline: 0.2rem;
     border: 1px solid var(--surface-solid);
     border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--text-2);
-    font-size: 0.6rem;
+    font-size: var(--fs-xs);
     line-height: 1;
     opacity: 1;
   }
@@ -2673,8 +2678,11 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
    4C: the big pickers are smaller - chess's faces four to a row, bank's pieces and
    the colours on one row - every choice still one tap, every tap still 44px.
    ========================================================================== */
-/* The same in a room's lobby, on the phone and the TV (the owner: "do the same for the lobbies", 8 Oct 2026). */
-:is([id^="view-setup-"], #view-room-lobby, #view-room-tv) :is(.field, div):has(> label.switch-row input[type="checkbox"]:not(:checked)) > :is(.field__hint, .room-hint) { display: none; }
+/* The same in a room's lobby, on the phone and the TV (the owner: "do the same for the lobbies", 8 Oct 2026).
+   Only a switch's own .field: a plain div matched whole lobby cards and hid their how-to
+   (الجرس, الكراسي, التالي لوحده...). A hint written for both states (or for the off state)
+   carries .hint--both and stays (مافيا's reveal, من أنا؟'s shuffle). */
+:is([id^="view-setup-"], #view-room-lobby, #view-room-tv) .field:has(> label.switch-row input[type="checkbox"]:not(:checked)) > :is(.field__hint, .room-hint):not(.hint--both) { display: none; }
 .game-hero__meta .meta-bit--pick { display: none; }
 @media (orientation: portrait) and (max-width: 899.98px) {
   .game-hero {
@@ -2818,8 +2826,10 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
 .orxA-oracle { width: 13rem; height: 15rem; flex: none; }
 .orx-bubble { position: relative; background: var(--surface-solid); border: 1px solid var(--border); border-radius: 20px; padding: var(--sp-3) var(--sp-5);
   box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.35); font-size: var(--fs-h1); font-weight: var(--fw-black); text-align: center; line-height: 1.35; max-width: 100%; }
+/* The tail's hairline on physical sides: rotate() doesn't mirror in Arabic, so logical
+   borders drew it on the wrong edges there (Q8; the trap: a physical axis stays left to right). */
 .orx-bubble::after { content: ''; position: absolute; inset-block-end: -9px; inset-inline-start: calc(50% - 9px); width: 16px; height: 16px; background: inherit;
-  border-inline-end: 1px solid var(--border); border-block-end: 1px solid var(--border); transform: rotate(45deg); }
+  border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
 .orx-bubble small { display: block; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--text-2); }
 .orx-bubble--soft { font-size: var(--fs-h2); color: var(--text-2); }
 .orx-bubble__n { position: absolute; inset-block-start: -11px; inset-inline-start: 14px; background: var(--accent); color: var(--accent-on); font-size: var(--fs-xs);
@@ -2919,7 +2929,9 @@ body:is(.in-play, .in-room-game) .shell { --rail-w: 0px; }
   .orxA-oracle { width: 7rem; height: 8rem; order: -1; }
   .orx-bubble { font-size: var(--fs-h2); padding: var(--sp-3) var(--sp-4); }
   .orx-bubble::after { inset-block-end: auto; inset-block-start: calc(50% - 8px); inset-inline-start: -9px; border: 0;
-    border-inline-start: 1px solid var(--border); border-block-end: 1px solid var(--border); }
+    border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  /* Arabic: the tail on the right, pointing right - the diamond's top and right edges. */
+  [dir="rtl"] .orx-bubble::after { border-left: 0; border-bottom: 0; border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
   .orx .btn--lg { min-height: 46px; }
   .orx .btn { min-height: 44px; }
   .orx-sil--big, .orx-tile--big { width: 4.5rem; height: 4.5rem; }

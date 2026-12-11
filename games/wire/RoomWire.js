@@ -331,14 +331,25 @@ const wireShakeStart = (room, now) => {
   s.shake = { id: w.seq, at: now, ends: now + WIRE_SHAKE_MS, done: [] };
   w.shakeAt = null;
   // Everyone is shaking: the orders' bars stand still meanwhile.
-  Object.keys(s.orders).forEach(pid => { if (s.orders[pid]) s.orders[pid].ends += WIRE_SHAKE_MS; });
-  Object.keys(w.pend).forEach(pid => { w.pend[pid] += WIRE_SHAKE_MS; });
+  // What was pushed back, kept: a shake everyone finishes early gives back the time it didn't use.
+  w.shook = { orders: {}, pend: {} };
+  Object.keys(s.orders).forEach(pid => { if (s.orders[pid]) { s.orders[pid].ends += WIRE_SHAKE_MS; w.shook.orders[pid] = s.orders[pid].ends; } });
+  Object.keys(w.pend).forEach(pid => { w.pend[pid] += WIRE_SHAKE_MS; w.shook.pend[pid] = w.pend[pid]; });
   wireEvent(room, { type: 'shake', id: s.shake.id });
 };
 
 const wireShakeEnd = (room, ok, now) => {
   const s = room.shared;
   const sh = s.shake;
+  const w = room._wire;
+  // Ended early (everyone shook, or the last one left): the orders' bars and the waiting phones' next
+  // orders get back the shake's unused time - only those it pushed back, and only if unchanged since.
+  const unused = Math.max(0, sh.ends - now);
+  if (unused && w && w.shook) {
+    Object.keys(w.shook.orders).forEach(pid => { const o = s.orders[pid]; if (o && o.ends === w.shook.orders[pid]) o.ends -= unused; });
+    Object.keys(w.shook.pend).forEach(pid => { if (w.pend[pid] === w.shook.pend[pid]) w.pend[pid] -= unused; });
+  }
+  if (w) w.shook = null;
   s.shake = null;
   if (ok) {
     s.progress += WIRE_SHAKE_BONUS;

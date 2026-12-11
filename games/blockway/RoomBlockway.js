@@ -168,6 +168,19 @@ const bwNextSeat = (s, seat) => {
   return seat;
 };
 
+/** The seat to play after `seat`: the next one on the board that can move. A seat boxed in by
+ *  pawns with no walls left has nothing to do, so it is passed over (four on a board only; a
+ *  duel can't box anyone in). If nobody can move, the plain next seat, as before. */
+const bwNextMover = (s, seat) => {
+  let n = bwNextSeat(s, seat);
+  for (let k = 0; k < BW_MULTI_SEATS && !bwSteps(bwBoardOf(s), n).length && !((s.left || [])[n] > 0); k++) {
+    const after = bwNextSeat(s, n);
+    if (after === n) break;
+    n = after;
+  }
+  return n;
+};
+
 /** The table across the games: wins first, then this game's place. */
 const bwMultiBoard = (room) => {
   const s = room.shared;
@@ -218,7 +231,7 @@ const bwMultiPlay = (room, seat, m, auto) => {
   const out = bwApply(s, seat, m, auto);
   s.moves = (s.moves || 0) + 1;
   if (out.home) { bwMultiEnd(room, seat, 'home'); return; }
-  s.turn = bwNextSeat(s, seat);
+  s.turn = bwNextMover(s, seat);
   s.turnAt = Date.now();
 };
 
@@ -257,7 +270,7 @@ const bwMultiLeft = (room, playerId) => {
     const on = s.seats.map((id, k) => k).filter(k => s.pos[k]);
     const sidesOn = s.way === 'teams' ? on.map(bwTeamOf).filter((t, i, a) => a.indexOf(t) === i) : on;
     if (sidesOn.length <= 1 && on.length) { bwMultiEnd(room, on[0], 'left'); return; }
-    if (s.turn === seat) { s.turn = bwNextSeat(s, seat); s.turnAt = Date.now(); }
+    if (s.turn === seat) { s.turn = bwNextMover(s, seat); s.turnAt = Date.now(); }
   }
   s.board = bwMultiBoard(room);
 };
@@ -283,7 +296,7 @@ const bwMultiTimeout = (room, now) => {
   if (due === null || now < due) return false;
   const s = room.shared;
   const m = bwRandomStep(s, s.turn);
-  if (!m) { s.turn = bwNextSeat(s, s.turn); s.turnAt = now; return true; }
+  if (!m) { s.turn = bwNextMover(s, s.turn); s.turnAt = now; return true; }
   bwMultiPlay(room, s.turn, m, true);
   return true;
 };
@@ -325,12 +338,14 @@ ROOM_RULES.blockway = {
 // One thing to do is done for you (GEMINI.md): a step, with no walls left, that doesn't win.
 ROOM_FORCED_GAMES.blockway = (room) => ((room.shared || {}).multi ? bwMultiForced(room) : duelForced('blockway')(room));
 
-// الشلة / the program: two against two places its sides, the one with more wins first (the last game's side on a tie).
+// الشلة / the program: two against two places its sides, the one whose members won more first (the last
+// game's side on a tie). By the people's wins, not teamWins: partners are dealt afresh every game, so a
+// seat's side across games is not a pair of people (a pair with fewer wins used to be placed first).
 PROGRAM_TEAMS.blockway = (room) => {
   const s = room.shared || {};
   if (!s.multi || s.way !== 'teams' || !Array.isArray(s.seats) || !s.result) return null;
   const sides = [s.seats.filter((id, k) => bwTeamOf(k) === 0), s.seats.filter((id, k) => bwTeamOf(k) === 1)];
-  const w = s.teamWins || [0, 0];
+  const w = sides.map(ids => ids.reduce((n, id) => n + ((s.scores || {})[id] || 0), 0));
   const first = w[0] === w[1] ? s.result.team : (w[0] > w[1] ? 0 : 1);
   return [sides[first], sides[1 - first]];
 };
@@ -382,6 +397,15 @@ const bwStanding = (s, seat, steps) => {
   return { me, them, v: them - me };
 };
 
+/** The first wall `b` allows (null if none): the move of a computer player that can't step. */
+const bwAnyWall = (b) => {
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) for (const o of ['h', 'v']) {
+    const w = { r, c, o };
+    if (!bwWallCheck(b, w).why) return { wall: w };
+  }
+  return null;
+};
+
 /** A computer player's move: { to } or { wall }. */
 const bwAiMove = (s, seat, level, rnd) => {
   rnd = rnd || Math.random;
@@ -389,7 +413,7 @@ const bwAiMove = (s, seat, level, rnd) => {
   const g = bwGrid(b.walls);
   const map = bwDistMap(g, b.sides[seat]);
   const steps = bwSteps(b, seat, g);
-  if (!steps.length) return null;
+  if (!steps.length) return (b.left[seat] || 0) > 0 ? bwAnyWall(b) : null;  // boxed in by pawns: a wall is the only move left
   const home = steps.find(x => bwAtGoal(b.sides[seat], x.r, x.c));
   if (home) return { to: [home.r, home.c] };
   const best = Math.min.apply(null, steps.map(x => (map[x.r * 9 + x.c] < 0 ? 99 : map[x.r * 9 + x.c])));
@@ -452,7 +476,8 @@ ROOM_BOT_GAMES.blockway = {
   },
   fallback(room, pid) {
     const s = room.shared;
-    const m = bwRandomStep(s, s.seats.indexOf(pid));
+    const seat = s.seats.indexOf(pid);
+    const m = bwRandomStep(s, seat) || ((s.left || [])[seat] > 0 ? bwAnyWall(bwBoardOf(s)) : null);
     return m ? { action: 'move', payload: Object.assign({ move: s.moves }, m) } : null;
   }
 };

@@ -17,7 +17,7 @@ const spyfallRoomAction = (room, playerId, action, payload) => {
     if (room.players.length < 3) throw new Error('تحتاج 3 لاعبين على الأقل');
     const prev = room.shared || {};
     if (action === 'nextRound' && prev.phase !== 'results') return;
-    const lang = roomLangOf(room, payload);
+    const lang = roomDealLangOf(room, playerId, action, payload);
     const pool = SPYFALL_DB[lang] || SPYFALL_DB.ar;
     const loc = nextPrompt(room, pool, 'spyfall_' + lang);
     const askedMinutes = Number(payload && payload.minutes);

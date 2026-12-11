@@ -91,7 +91,10 @@ const justOneAction = (room, playerId, action, payload) => {
     if (playerId !== s.guesserId) throw new Error('المخمّن فقط');
     if (s.phase !== 'guessing') throw new Error('لم يحن وقت التخمين');
 
-    s.guess = String(payload.guess || '').trim().slice(0, 40);
+    const guess = String(payload.guess || '').trim().slice(0, 40);
+    // An empty «إرسال» used to lock a blank guess and reveal the word.
+    if (!guess) throw new Error('اكتب تخمينك');
+    s.guess = guess;
     s.phase = 'judging';
     room.phase = 'judging';
 
@@ -155,14 +158,16 @@ const revealJustOneClues = (room) => {
   const clueText = room._clueText || {};
   const writers = activeRoster(room, s.roster)
     .filter(id => id !== s.guesserId && s.submitted.indexOf(id) !== -1 && clueText[id]);
+  // An emoji-only clue folds to '': keyed on its own text, «🐶» and «🍕» aren't duplicates.
+  const keyOf = (x) => normaliseClue(x) || String(x || '').trim();
   const counts = {};
   writers.forEach(id => {
-    const norm = normaliseClue(clueText[id]);
+    const norm = keyOf(clueText[id]);
     counts[norm] = (counts[norm] || 0) + 1;
   });
   s.clues = writers.map(id => {
     const text = clueText[id] || '';
-    const dup = counts[normaliseClue(text)] > 1;
+    const dup = counts[keyOf(text)] > 1;
     const writer = room.players.find(p => p.id === id);
     return { id: id, name: writer ? writer.name : '', text: dup ? '' : text, removed: dup };
   });

@@ -278,7 +278,8 @@ function spyCategoriesPlus() {
 function packRoomPick(key) {
   const code = packCode(recallOptions(key, { pack: '' }).pack || '');
   const quiz = code ? packQuizByCode(code) : null;
-  return quiz && quiz.code ? quiz.code : '';
+  // Edited and not saved: the server would deal the old saved version (old right answers).
+  return quiz && quiz.code && !(packIsMine(quiz) && quiz.dirty) ? quiz.code : '';
 }
 
 /** The lobby's «الأسئلة» list: the app's (or none), then every quiz on this phone - one with no code yet can't be dealt by a room. */
@@ -286,7 +287,7 @@ function packSourceFieldHtml(key, noneLabel, hint) {
   const t = TRANSLATIONS[appState.lang] || {};
   const pick = packRoomPick(key);
   const quizzes = packsQuizzes();
-  const opts = quizzes.map(q => q.code
+  const opts = quizzes.map(q => q.code && !(packIsMine(q) && q.dirty)
     ? `<option value="${escapeHTML(q.code)}" ${q.code === pick ? 'selected' : ''}>${escapeHTML((q.emoji ? q.emoji + ' ' : '') + q.title)} · ${escapeHTML(String((q.questions || []).length))}</option>`
     : `<option value="" disabled>${escapeHTML((q.emoji ? q.emoji + ' ' : '') + q.title)} ${escapeHTML(t.qm_src_unsaved || '')}</option>`).join('');
   return `

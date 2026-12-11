@@ -93,7 +93,11 @@
   (`HUM_BROKEN_PHONES`, kept in `room._hum.broken`) - one phone's bad network
   used to re-deal the song for everyone (the review of 1 Oct 2026); that phone
   is told «الأغنية مش راضية تشتغل على موبايلك» (`dnd_broken_mine`) and guesses
-  from the sound around it.
+  from the sound around it. Once the round's 3 are used, the phone no longer
+  says «جايبين غيرها»: the hummer is told to hum it from memory
+  (`dnd_broken_hum`), a guesser gets `dnd_broken_mine`. A ▶ on the reveal or
+  the playlist whose clip won't load says so (`dnd_clip_dead`); the pick and
+  the envelopes come back if their answer didn't get there.
 - **The host's skip** (`skipSong`) shows the song now and scores what was right
   so far; the round is over.
 - **The song is heard by everyone at the reveal** (its token goes public): a

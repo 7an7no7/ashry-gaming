@@ -200,8 +200,18 @@ function chessRoomOptions(payload, prev) {
   const variant = CHESS_VARIANTS.indexOf(want) !== -1 ? want : 'standard';
   let odds = p.odds !== undefined ? p.odds : was.odds;
   if (CHESS_ODDS.indexOf(odds) === -1) odds = 'none';
+  // Half the time with no clock is no handicap at all: the board would carry a tag for nothing.
+  if (odds === 'time' && clock === 'off') odds = 'none';
   return { clock, variant, odds };
 }
+
+/**
+ * Who gives the handicap: the last real winner (s.streak), never the seat a draw defended - with
+ * exactly two, a drawn first game gave it to someone who never won (chess.md: "the last winner; the
+ * first game none"). With more waiting (a line), a drawn first game keeps the duels' rule: the
+ * champion is whoever defended the second seat. The phone's tag reads the same (JS_RoomChess.html).
+ */
+const chessOddsGiver = (s) => (s.streak && s.streak.id) || ((s.line || []).length ? s.champ : null);
 
 /** A fresh board for the seats just set (opts.armageddon: a tournament's third game of a match). */
 function chessRoomDeal(room, opts) {
@@ -217,8 +227,7 @@ function chessRoomDeal(room, opts) {
   if (!isTour && !hidden) {
     const oddsKind = settings.odds || 'none';
     if (oddsKind !== 'none') {
-      const champId = s.champ;
-      const champSeat = (s.seats || []).indexOf(champId);
+      const champSeat = (s.seats || []).indexOf(chessOddsGiver(s));
       if (champSeat === 0 || champSeat === 1) {
         oddsSide = champSeat === 0 ? 'w' : 'b';
       }
@@ -380,6 +389,12 @@ function chessAction(room, playerId, action, payload) {
 
   const seat = chessSeatOf(s, playerId);
   const bd = s.chess;
+  // A flag that has fallen (past the grace) ends the game before anything else is answered:
+  // a draw accepted, a resign or an offer between the fall and the alarm used to win over the time.
+  if (s.phase === 'play' && bd && !bd.result && action !== 'move' && action !== 'skipTurn') {
+    const flag = chessBoardFlag(bd, Date.now());
+    if (flag) { chessRoomEnd(room, flag); return; }
+  }
 
   if (action === 'move') {
     if (s.phase !== 'play' || bd.result) return;
@@ -416,6 +431,9 @@ function chessAction(room, playerId, action, payload) {
     if (s.phase !== 'play' || bd.result) return;
     if (seat === -1) throw new Error('انت بتتفرج دلوقتي');
     if (staleTap(p, 'move', bd.moves)) return;
+    // The second tap of a double tap (an offer doesn't move the board, so staleTap lets it through):
+    // the offer stands, no red «عرضت التعادل خلاص».
+    if (bd.offer && bd.offer.seat === seat) return;
     chessBoardOffer(bd, seat);
     return;
   }

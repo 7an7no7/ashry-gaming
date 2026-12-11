@@ -21,11 +21,12 @@
               host's «خلّص الجولة» closes it
      judge    the words nobody else found that aren't in the lists, each put
               to the others: «تتحسب؟» yes / no, the most wins (a tie is no);
-              with nobody else to ask, the host says. Ends when all have
+              nobody votes on their own word, and a screen never votes. Ends when all have
               said, at judge.endsAt, or on the host's «اقفل التصويت». An
               accepted word goes to the Stop word log (room._stopTaps).
      result   every list, the round's points; the host's «الجولة الجاية»
-     gameover after the last round: the board (the night's points)
+     gameover after the last round: the board (the night's points); also as soon
+              as fewer than two are left (the owner's D2, 11 Dec 2026)
    ========================================================================== */
 const BOGGLE_MIN_PLAYERS = 2;
 const BOGGLE_LEAD_MS = 600;          // the clock starts as the grid reaches the phones
@@ -65,11 +66,9 @@ const boggleBoard = (room) => bogglePresent(room)
   .map(id => ({ id, name: roomPlayerName(room, id), score: (room.shared.scores || {})[id] || 0 }))
   .sort((a, b) => b.score - a.score);
 
-/** Who is asked about a word: everyone in the round but its writer; nobody else, the host. */
-const boggleVoters = (room, item) => {
-  const others = bogglePresent(room).filter(id => id !== item.by);
-  return others.length ? others : [room.hostId];
-};
+/** Who is asked about a word: everyone in the round but its writer. Never the writer, never a
+    screen (the owner's D2): with nobody else here the game is ending, and the word is a no. */
+const boggleVoters = (room, item) => bogglePresent(room).filter(id => id !== item.by);
 
 /** The clock is up (or everyone is done, or the host ended it): every list on the table. */
 const boggleClose = (room) => {
@@ -147,8 +146,19 @@ const boggleScore = (room) => {
   room.phase = 'play';
 };
 
-/** Fewer than two left: the game ends where it is. */
-const boggleTooFew = (room) => bogglePresent(room).length < 1;
+/** Fewer than two left: the game ends where it is (D2; it used to deal on to one player). */
+const boggleTooFew = (room) => bogglePresent(room).length < BOGGLE_MIN_PLAYERS;
+
+/** Ends the game now: a round being played closes, a vote is settled with what was said (a word
+    nobody can be asked about is a no), and the board goes up - from any phase. */
+const boggleEnd = (room) => {
+  const s = room.shared;
+  if (s.phase === 'play') boggleClose(room);
+  if (s.phase === 'judge') boggleSettle(room);
+  s.phase = 'gameover';
+  s.board = boggleBoard(room);
+  room.phase = 'play';
+};
 
 ROOM_RULES.boggle = {
   action(room, playerId, action, payload) {
@@ -229,7 +239,7 @@ ROOM_RULES.boggle = {
     if (action === 'nextRound') {
       requireMoveOn(room, playerId);
       if (s.phase !== 'result') return;
-      if (boggleTooFew(room)) { s.phase = 'gameover'; s.board = boggleBoard(room); return; }
+      if (boggleTooFew(room)) { boggleEnd(room); return; }
       boggleDeal(room);
       return;
     }
@@ -256,17 +266,25 @@ ROOM_RULES.boggle = {
     if (s.phase === 'play') {
       s.done = s.done.filter(id => id !== playerId);
       delete s.counts[playerId];
-      if (boggleTooFew(room)) { boggleClose(room); return; }
+      if (boggleTooFew(room)) { boggleEnd(room); return; }
       if (bogglePresent(room).every(id => s.done.indexOf(id) !== -1)) boggleClose(room);
       return;
+    }
+    // In the vote the points aren't banked yet: a word the leaver shared with others is now found by
+    // one fewer (it scores for the one left). In the result they are banked, so nothing moves.
+    if (s.phase === 'judge' && s.reveal && s.reveal[playerId]) {
+      const gone = new Set(s.reveal[playerId].map(w => w.f));
+      Object.keys(s.reveal).forEach(pid => { if (pid !== playerId) s.reveal[pid].forEach(w => { if (gone.has(w.f)) w.n -= 1; }); });
     }
     if (s.reveal) delete s.reveal[playerId];
     if (s.phase === 'judge' && s.judge) {
       s.judge.items = s.judge.items.filter(it => it.by !== playerId);
       s.judge.items.forEach(it => { it.yes = it.yes.filter(id => id !== playerId); it.no = it.no.filter(id => id !== playerId); });
+      if (boggleTooFew(room)) { boggleEnd(room); return; }
       if (!s.judge.items.length || boggleJudged(room)) boggleSettle(room);
       return;
     }
+    if (boggleTooFew(room)) { boggleEnd(room); return; }
     s.board = boggleBoard(room);
   }
 };

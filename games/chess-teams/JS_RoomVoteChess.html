@@ -17,7 +17,8 @@
 
 // sel: the piece picked up for a vote; mine: this phone's vote sent and not yet echoed back;
 // offset: the server's clock against this phone's; tick: the vote clock's redraw.
-const vcLocal = { sel: '', selKey: '', mine: null, offset: null, seenAt: '', tick: null, lastSec: -1, sidesKey: '' };
+// zeroTimer / zeroAt: the vote's time-up, at endsAt exactly by the server's time (not the 200 ms paint's next step).
+const vcLocal = { sel: '', selKey: '', mine: null, offset: null, seenAt: '', tick: null, lastSec: -1, sidesKey: '', zeroTimer: null, zeroAt: 0 };
 
 const vcShared = (state) => (state && state.shared) || {};
 
@@ -59,7 +60,8 @@ function vcMyVote(state) {
 
 const vcCanVote = (state) => {
   const s = vcShared(state);
-  return s.phase === 'play' && !!s.vote && !s.chess.result && vcMyTeam(state) === s.vote.team;
+  // Once the vote's clock shows 0 the board stops taking votes (the server still takes one in flight, VC_GRACE_MS).
+  return s.phase === 'play' && !!s.vote && !s.chess.result && vcMyTeam(state) === s.vote.team && (!s.vote.endsAt || vcLeft(state) > 0);
 };
 
 /* --- the vote clock, in the server's time ------------------------------------------ */
@@ -71,12 +73,36 @@ function vcNoteClock(state) {
   vcLocal.seenAt = k;
   const gap = (state.receivedAt || Date.now()) - state.serverNow;
   vcLocal.offset = vcLocal.offset === null ? gap : Math.min(vcLocal.offset, gap);
+  vcArmZero(state);
 }
+
+// The server's time as the room engine keeps it (roomServerNow, JS_Room.html), else this file's own gap.
+const vcServerNow = () => (typeof roomServerNow === 'function' ? roomServerNow() : Date.now() - (vcLocal.offset || 0));
 
 function vcLeft(state) {
   const v = vcShared(state).vote;
   if (!v || !v.endsAt) return 0;
-  return Math.max(0, v.endsAt - (Date.now() - (vcLocal.offset || 0)));
+  return Math.max(0, v.endsAt - vcServerNow());
+}
+
+/** Time-up at the vote's endsAt exactly (the owner's D1): the clock shows 0 and the board stops taking votes then. */
+function vcArmZero(state) {
+  const v = vcShared(state).vote;
+  const at = v && v.endsAt && vcShared(state).phase === 'play' ? v.endsAt : 0;
+  if (at === vcLocal.zeroAt) return;
+  clearTimeout(vcLocal.zeroTimer);
+  vcLocal.zeroTimer = null;
+  vcLocal.zeroAt = at;
+  if (!at) return;
+  vcLocal.zeroTimer = setTimeout(() => {
+    vcLocal.zeroTimer = null;
+    const st = Room.state;
+    const now = st && vcShared(st).vote;
+    if (!now || now.endsAt !== at) return;   // a new vote since: its own timer is armed
+    vcLocal.sel = '';
+    vcPaintClock();
+    vcRedraw();
+  }, Math.max(0, at - vcServerNow()));
 }
 
 function vcPaintClock() {
@@ -493,6 +519,9 @@ ROOM_GAMES.votechess = {
 
 onRoomClocksReset(() => {
   vcTickStop();
+  clearTimeout(vcLocal.zeroTimer);
+  vcLocal.zeroTimer = null;
+  vcLocal.zeroAt = 0;
   vcLocal.sel = '';
   vcLocal.mine = null;
 });

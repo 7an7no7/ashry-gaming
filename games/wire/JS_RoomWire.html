@@ -308,6 +308,10 @@ function wrWire(el) {
       wrSend('ctl', { c: cid, v });
     } else if (act === 'shake') {
       wrShakeCount(true);
+    } else if (act === 'press' && e.detail === 0) {
+      // Enter or Space on a push button (a keyboard, a TV remote): no pointerdown came, so it goes from here.
+      haptic('light'); wrClick(0.8);
+      wrSend('press', { c: cid });
     }
   });
   root.addEventListener('keydown', (e) => {
@@ -956,7 +960,9 @@ function wrVoiceTick(st, s, now) {
   if (s.phase !== 'play' || !wrIsVoice(st)) return;
   if ((s.damage || 0) >= (s.dmgMax || 5) - 1 && Date.now() - wr.beepAt > 1200) { wr.beepAt = Date.now(); wrSound('danger'); }
   const left = Math.ceil(((s.endsAt || 0) - now) / 1000);
-  if (left <= 10 && left > 0 && left !== wr.tickSec) { wr.tickSec = left; wrSound('tick'); }
+  // Keyed on the deal and level too: a level won with the same seconds left silenced that tick on the next.
+  const k = roomDealKey(st) + ':' + s.level + ':' + left;
+  if (left <= 10 && left > 0 && k !== wr.tickSec) { wr.tickSec = k; wrSound('tick'); }
 }
 
 /* --- the big screen: each place its own scene ----------------------------------- */

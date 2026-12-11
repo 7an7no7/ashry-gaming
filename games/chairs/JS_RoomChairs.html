@@ -430,7 +430,15 @@ function mchSit(btn) {
   if (btn) { btn.classList.add('is-pressed'); btn.disabled = true; }
   haptic('heavy');
   if (s.phase === 'sit') mch.pressed = roomDealKey(state) + '|' + s.round;
-  roomAct('sit', { round: s.round, at: mchTapAt() });
+  // `music`: this phone still played the music, so it's a false start even when it lands
+  // after the stop (its stamp, minus the network, can pass for a 120 ms sit).
+  roomAct('sit', { round: s.round, at: mchTapAt(), music: s.phase === 'music' }).then(ok => {
+    // Not taken (a lost socket, the timeout): the button comes back for another sit.
+    if (ok || mch.sent !== once) return;
+    mch.sent = '';
+    mch.pressed = '';
+    if (btn && btn.isConnected) { btn.disabled = false; btn.classList.remove('is-pressed'); }
+  });
 }
 
 /** What of «الدي جي» a frame shows (its signature): who, gone, the fakes used, who a fake caught, the title. */

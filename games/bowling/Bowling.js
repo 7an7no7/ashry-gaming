@@ -34,7 +34,7 @@ const BOWL = {
   HOOK_A: 1.75,          // m/s² of hook at full spin, once the oil runs out
   HOOK_MAX: 0.85,        // m/s the hook can add sideways at full spin (the ball rolls out): 5-6° into the pins
   DT: 1 / 240,
-  MAX_T: 8,
+  MAX_T: 12,             // a gentle roll needs more than 8 s to reach the pins and settle them
   START_Y: 0.35,
   // the pins' physics (tuned against the USBC pin-carry study, see rules.mjs)
   E_BALL: 0.76,          // ball on pin: how much of the closing speed comes back
@@ -185,7 +185,8 @@ function bowlStep(sim) {
       b.vx += ax * dt;
       // keep its speed: the hook turns it, it doesn't push it
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-      const want = sp - BOWL.BALL_DECEL * dt;
+      // ...nor stalls short of the pins: a soft push slows to a walk, never to a stop (or backwards).
+      const want = Math.max(Math.min(sp, 1.2), sp - BOWL.BALL_DECEL * dt);
       b.vx = b.vx * want / sp; b.vy = b.vy * want / sp;
     }
     // Seven kilos through the pins: the ball always carries on into the pit.

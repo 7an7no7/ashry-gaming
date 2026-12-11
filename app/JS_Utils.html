@@ -118,6 +118,8 @@ function togglePlayerInRound(name, containerId) {
   renderSavedGroups();
   if (!wasOn) pickerJustAdded = [name];
   renderActiveChips(containerId);
+  // من أنا؟'s count follows the picks (its folded stepper would show the old number).
+  if (appState.currentView === 'setup-whoami' && typeof paintWhoAmISetup === 'function') paintWhoAmISetup();
   playSound('click');
   haptic('light');
 }
@@ -170,6 +172,8 @@ function addPlayerFromSetup(btn) {
   // a forty-chip list you would have to scroll to find.
   if (list) renderActiveChips(list.id, true);
   renderSavedGroups();
+  // من أنا؟'s count follows the picks (its folded stepper would show the old number).
+  if (appState.currentView === 'setup-whoami' && typeof paintWhoAmISetup === 'function') paintWhoAmISetup();
   playSound('click');
   haptic('light');
   input.focus();
@@ -376,7 +380,14 @@ function setupMoreSummarise(root) {
     body.querySelectorAll('.segmented').forEach(seg => {
       if (seg.closest('.hidden')) return;
       const on = seg.querySelector('.segmented__item.is-active');
-      if (on) bits.push(on.textContent.trim().replace(/\s+/g, ' '));
+      if (!on) return;
+      const v = on.textContent.trim().replace(/\s+/g, ' ');
+      // A bare number («120», «30″») takes its field's name, as a counter's does below.
+      // (the nearest label before it in its field: a field can hold a switch's label too)
+      const field = seg.closest('.field');
+      const lab = field && [...field.querySelectorAll('.field__label')]
+        .filter(l => l.compareDocumentPosition(seg) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+      bits.push(/^[\d\u0660-\u0669]+\s*(″|ث|s)?$/.test(v) && lab ? lab.textContent.trim().replace(/\s+/g, ' ') + ' ' + v : v);
     });
     body.querySelectorAll('.chip-set .chip.is-active, .chip-set .is-active').forEach(c => {
       if (!c.closest('.hidden') && !c.classList.contains('segmented__item')) bits.push(c.textContent.trim().replace(/\s+/g, ' '));
@@ -1337,8 +1348,8 @@ function setupMoreToggled(el) {
   function toggleAddPlayerModal() {
     const listContainer = document.getElementById('midgame-existing-list');
     listContainer.innerHTML = '';
-    const currentNames = appState.monkey.players.map(p => p.name);
-    const available = allPlayers.filter(p => !currentNames.includes(p));
+    // Folded (samePlayer): احمد is not offered while أحمد is on the board.
+    const available = allPlayers.filter(p => !appState.monkey.players.some(x => samePlayer(x.name, p)));
     if(available.length === 0) {
         const allInMsg = appState.lang === 'ar' ? 'كل اللاعبين المسجلين يلعبون حالياً.' : 'All registered players are playing.';
         listContainer.innerHTML = `<p class="text-xs tx-muted col-span-2 text-center">${allInMsg}</p>`;
@@ -1372,8 +1383,15 @@ function setupMoreToggled(el) {
     document.getElementById('midgame-player-name').value = '';
     closeModal('add-midgame-modal');
     // Local and instant. This used to wait on a spreadsheet write before the
-    // name was usable anywhere else.
-    addLocalPlayer(addToPlayerLibrary(name));
+    // name was usable anywhere else. A name already on the board (any spelling)
+    // would be a second row with one name: say so instead.
+    const stored = addToPlayerLibrary(name);
+    if (!stored) return;
+    if (appState.monkey.players.some(x => samePlayer(x.name, stored))) {
+      showToast((TRANSLATIONS[appState.lang] || {}).player_already || '', 'warn');
+      return;
+    }
+    addLocalPlayer(stored);
   }
   function openEditStatus(row, name) {
       editPlayerData.row = row;
@@ -1387,6 +1405,10 @@ function setupMoreToggled(el) {
           player.col = newCol;
           player.isMonkey = (newCol === 5);
           checkWinCondition();
+          // The player who is up just made a monkey can't type a letter (monkeyTapLetter
+          // refuses one): the turn moves on, as after a flip.
+          const m = appState.monkey;
+          if (m.phase !== 'done' && m.players[m.turnIndex] === player && player.isMonkey) { nextTurn(); return; }
           renderMonkeyBoard();
       }
   }
@@ -2109,12 +2131,12 @@ function helpContextKey() {
 function helpNormalise(text) {
   return String(text || '')
     .toLowerCase()
-    .replace(/[ً-ْٰ]/g, '')      // harakat
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')      // harakat and the tatweel
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/[ىي]/g, 'ي')
     .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ء')
+    .replace(/ئ/g, 'ي')      // as the app's fold (Common.js): «عشوايي» finds «العشوائي»
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -2378,12 +2400,12 @@ function renderHelpContent() {
 function helpMarkHits(root, term) {
   if (!root || !term) return;
   const fold = (c) => {
-    if (/[ً-ْٰ]/.test(c)) return '';
+    if (/[\u064B-\u0652\u0670\u0640]/.test(c)) return '';
     if (/[أإآٱ]/.test(c)) return 'ا';
     if (c === 'ة') return 'ه';
     if (c === 'ى') return 'ي';
     if (c === 'ؤ') return 'و';
-    if (c === 'ئ') return 'ء';
+    if (c === 'ئ') return 'ي';
     if (/\s/.test(c)) return ' ';
     const low = c.toLowerCase();
     return low.length === 1 ? low : c;
@@ -2630,9 +2652,11 @@ function updateExistingGroup(mode) {
             showToast(appState.lang === 'ar' ? "أضف لاعباً واحداً على الأقل!" : "Add at least 1 player!", "error");
             return;
         }
-        // Merge without duplicates
-        const newSet = new Set([...currentGroupPlayers, ...appState.activePlayers]);
-        saveDataToGroup(groupName, Array.from(newSet));
+        // Merge without duplicates, folded as everywhere else (samePlayer): أحمد and
+        // احمد are one person, and an exact Set kept both.
+        const merged = currentGroupPlayers.slice();
+        appState.activePlayers.forEach(p => { if (!merged.some(x => samePlayer(x, p))) merged.push(p); });
+        saveDataToGroup(groupName, merged);
         showToast(appState.lang === 'ar' ? `تم تحديث ${groupName}` : `Updated ${groupName}`, "success");
     
     } else if (mode === 'replace') {
@@ -2823,7 +2847,11 @@ const PLAY_EXIT_OVER = {
   'play-snakes': () => !((appState.snakes || {}).g && appState.snakes.g.phase === 'play'),
   'play-bank': () => !((appState.bank || {}).g && appState.bank.g.phase === 'play'),
   'play-bowling': () => (appState.bowling || {}).phase === 'over',
-  'play-minigolf': () => (appState.minigolf || {}).phase === 'done'
+  'play-minigolf': () => (appState.minigolf || {}).phase === 'done',
+  // Missed on 4 Oct (OP3): ثلاث جولات (emptied, or marked over, at its end) and كلمة واحدة
+  // (its final card has its own «خروج», so the row hides there: Style_Talk.html).
+  'play-timesup': () => { const s = appState.timesup; return !s || !!s.over; },
+  'play-justone': () => (appState.justone || {}).phase === 'final'
 };
 
 function playExitRows() {
@@ -2930,18 +2958,29 @@ function openExitSheet(navTarget) {
   return true;
 }
 
+/** Both rows below end the game for the whole table: mid-game they ask first, as the
+    TV's 🏠 does (the sheet is mostly opened by a stray back swipe). In the lobby or once
+    the game is over there is nothing to lose, so they stay one tap. */
+function exitSheetEndAsk(go) {
+  const st = Room.state, t = TRANSLATIONS[appState.lang] || {};
+  if (!st || st.phase === 'lobby' || (typeof roomGameIsOver === 'function' && roomGameIsOver(st))) return go();
+  showConfirmModal(t.room_hub_confirm || '', go, { yes: 'cf_end', tone: 'danger', icon: '🏁' });
+}
+
 /** The host ends the round for everyone; the room lands back on its game picker. */
 function exitSheetBackToHub() {
   closeModal('exit-modal');
-  roomAct('backToHub');
+  exitSheetEndAsk(() => roomAct('backToHub'));
 }
 
 /** «⚙️ غيّر الإعدادات» from the sheet: the same game's lobby, its options open (roomReconfigureTap). */
 function exitSheetReconfigure() {
   closeModal('exit-modal');
-  const st = Room.state;
-  if (st && st.game && typeof lobbyOptsOpen === 'object') lobbyOptsOpen[st.game] = true;
-  roomAct('reconfigure', {});
+  exitSheetEndAsk(() => {
+    const st = Room.state;
+    if (st && st.game && typeof lobbyOptsOpen === 'object') lobbyOptsOpen[st.game] = true;
+    roomAct('reconfigure', {});
+  });
 }
 
 /** Not the host: say it in the room chat rather than sit there bored. */

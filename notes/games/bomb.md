@@ -62,6 +62,7 @@ the server), so timing the first step no longer tells the table when it goes off
 ## The ideas of 7 Oct 2026, third batch (the owner's picks): built
 
 - **703 the boom's replay on the TV**: the server keeps the round's hands, `shared.trail` (the starter, then every pass; a send-back takes its pass off; the last 40, `BOMB_TRAIL_MAX`) - who held the bomb is public, the fuse stays secret. After the explosion (`BOMB_BOOM_MS`), a TV that saw it go off replays the last 12 passes (`bombTvReplay` → `bombTvReplayRun` in `JS_RoomBomb.html`): a little 💣 arcs from name to name over the TV's order strip (`.tv-order [data-bm-pid]`), 0.19 s a hop and 0.9 s for the last one into the loser's hands, each name it lands on pulsing, with a «🔁 الإعادة» tag at the top (`.bomb-replay`, `.bomb-replay__tag` in `Style_Party.html`, `bomb_replay`). Once per round (`motionFirst`), never with motion off; it stops if the TV redraws its names. Help says it.
+- **Someone leaves mid-round** (`gamePlayerLeft`, RoomGames.js; PC3 of the audit of 11 Dec 2026): the bomb they held goes to the next in the order, and their hands leave `shared.trail` (a chip the TV no longer draws stopped the replay). A leave that leaves one player in the round ends it at once: `phase: 'boom'` with `alone: true`, no loser and no strike (the card says `bomb_room_alone`); it used to burn on and strike the last one for a round nobody could pass in. The next round needs two again.
 
 ## History
 

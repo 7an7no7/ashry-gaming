@@ -25,6 +25,7 @@ gameText({
       hesba_exact_btn: "بالظبط",
       hesba_settle: "خلاص على",
       hesba_bad_step: "الخطوة دي مش بتطلع رقم صحيح",
+      hesba_too_big: "الرقم كده كبر قوي",
       hesba_trail_empty: "دوس رقم، وبعدين عملية، وبعدين رقم تاني",
       hesba_score: "النقط",
       hesba_puzzle: "لغز",
@@ -88,6 +89,7 @@ gameText({
       hesba_exact_btn: "Exact",
       hesba_settle: "Settle on",
       hesba_bad_step: "That step doesn't make a whole number",
+      hesba_too_big: "That number is too big",
       hesba_trail_empty: "Tap a number, then an operation, then another number",
       hesba_score: "Score",
       hesba_puzzle: "Puzzle",
@@ -136,7 +138,7 @@ gameText({
             <ol class="list-decimal list-inside space-y-1 text-xs">
                 <li>قدامك أرقام وهدف. دوس رقم، وبعدين عملية (+ − × ÷)، وبعدين رقم تاني: يندمجوا في رقم جديد.</li>
                 <li>كل رقم مرة واحدة بس، والخطوات أرقام صحيحة: مفيش كسور ولا سالب. <b>↶</b> بترجع خطوة.</li>
-                <li><b>سهل</b>: 4 أرقام وهدف تحت 100. <b>صعب</b>: 6 أرقام (منهم 25 و50 و75 و100) وهدف لحد 999. كل هدف ليه طريقة بالظبط.</li>
+                <li><b>سهل</b>: 4 أرقام وهدف تحت 100. <b>صعب</b>: 6 أرقام (فيهم من 25 و50 و75 و100) وهدف لحد 999. كل هدف ليه طريقة بالظبط.</li>
                 <li><b>في غرفة</b>: نفس الأرقام على كل موبايل. أول واحد يوصل بالظبط ياخد الجولة على طول؛ لو الوقت خلص ومحدش وصل، الأقرب ياخدها (والتعادل بيتقسم). بعدها بتظهر طريقة بالظبط.</li>
                 <li><b>لوحدك</b>: لغز ورا لغز، بالظبط بـ 10 نقط وزيادة على الوقت الفاضل، فرق 5 أو أقل بـ 7، فرق 10 أو أقل بـ 5. كل لغز مش بالظبط بيضيّع قلب من التلاتة.</li>
                 <li><b>تحدي اليوم</b>: لغز واحد صعب، نفسه عند الكل، من غير وقت.</li>

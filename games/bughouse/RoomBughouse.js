@@ -40,6 +40,7 @@
 
 const BUG_CLOCKS = ['2+0', '3+0', '5+0'];
 const BUG_START_MS = 3000;            // the boards on the screen before the clocks start
+const BUG_QUIET_MS = 38000;           // «العب بداله» for a phone that is here: the phones' 40 s (bhHostRow) less 2 s for networks and clocks
 const BUG_THINK_MS = { easy: [1200, 2200], hard: [1100, 2300] };   // easy [1800, 3200] -> [1200, 2200] (the owner, 8 Oct 2026: felt slow)
 
 const bugSeatBoard = (k) => k >> 1;
@@ -234,6 +235,14 @@ function bughouseAction(room, playerId, action, payload) {
     const bd = s.boards[b];
     if (s.phase !== 'play' || staleTap(p, 'move', bd.moves)) return;
     const up = bugSeatOf(b, bd.g.turn);
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, X5). The board's clock says when this turn began (always running in bughouse); the first
+    // move's, when the boards were dealt (the phones count from then, not from the clocks' start). Who
+    // is connected comes from room.js for this one move (`_online`).
+    const upId = s.seats[up];
+    const here = Array.isArray(room._online) && room._online.indexOf(upId) !== -1 && !isRoomBot(room, upId);
+    const began = bd.moves ? ((bd.clock && bd.clock.at) || 0) : (s.startAt || 0) - BUG_START_MS;
+    if (here && now - began < BUG_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     const mv = chessBugBotMove(bd.g, { level: 'easy' });
     if (!mv) return;               // nothing to play: waiting for a piece
     bugPlay(room, up, Object.assign({ auto: 'host' }, mv), now);

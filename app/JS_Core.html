@@ -4114,6 +4114,11 @@
      { ms } holds it longer. 'warning' is 'warn'. */
   function showToast(msg, type = 'info', opts) {
     if (type === 'warning') type = 'warn';
+    // A room move with no answer in 10 s is not a refusal: it is held in the socket and may
+    // still land (LC2, the audit of 11 Dec 2026). About 70 game files toast Room.act's error
+    // themselves; the slow-answer one is dropped here once for all, as roomAct does, and the
+    // room's own «بنرجّع الاتصال» line speaks if the socket really died.
+    if (type === 'error' && typeof roomErrText === 'function' && String(msg) === roomErrText('timeout')) return;
     const o = opts || {};
     const stack = toastStack();
     if (!stack.children.length) toastClearStart(stack);

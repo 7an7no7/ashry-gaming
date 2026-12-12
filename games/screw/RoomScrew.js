@@ -356,6 +356,11 @@ const screwMove = (room, me, action, p) => {
     case 'skipTurn':
       // The player up is gone: their drawn card goes to the pile, the turn passes.
       requireMoveOn(room, me);
+      // Only when they are gone, as the phones draw it (skrHostButtons) - checked here too (the audit of
+      // 11 Dec 2026, W2): who is connected comes from room.js for this one move (`_online`).
+      if (s.phase === 'play' && s.turn && Array.isArray(room._online) && room._online.indexOf(s.turn.pid) !== -1 && !isRoomBot(room, s.turn.pid)) {
+        throw new Error('لسه موجود: استنى دوره');
+      }
       screwSkip(room);
       return;
     default:

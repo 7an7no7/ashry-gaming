@@ -112,3 +112,5 @@ The day-by-day log of the work on this game is in `notes/log.md` (search it for 
 - **من أنا؟**: players picked or added after the setup opened all play: Start brings the folded count up to the picks when they changed since it was painted (`startWhoAmI`, U2). A count turned down on purpose for the same picks still deals the first N.
 
 - 12 Dec 2026 (audit of 11 Dec): «خروج» on ثلاث جولات, كلمة واحدة and the team handover card (`PLAY_EXIT_OVER`, JS_TeamRelay.html).
+
+**ثلاث جولات: a reload on the result shows the result (12 Dec 2026, OP5).** The game over, `appState.timesup` keeps `{ over, scores, teams }`, and `restoreTimesUp` draws the result again a tick later (`finishTimesUpGrandFinale(true)`, no confetti); an older save without them goes to the setup quietly.

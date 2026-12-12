@@ -277,6 +277,11 @@ const crewUseAllowed = limiter(600, 10 * 60 * 1000);
 const joinAllowed = limiter(600, 10 * 60 * 1000);
 // «في غلطة؟» and العرّاف's misses each have their own hour (SV8, the audit of 11 Dec 2026): they shared
 // /count's, and a busy household's game starts used it up, so a report after that was dropped.
+// A room code that answers «no such room» or «not in this room» tells a script which codes are live
+// (SV7, the audit of 11 Dec 2026): refusals and sockets are braked per address like /join. Per isolate,
+// so a brake, not a wall; a table never comes near it (the live robots open a few hundred sockets).
+const refusedAllowed = limiter(600, 10 * 60 * 1000);
+const wsAllowed = limiter(1500, 10 * 60 * 1000);
 const reportAllowed = limiter(60, 60 * 60 * 1000);
 const missAllowed = limiter(60, 60 * 60 * 1000);
 const PACK_KINDS = ['quiz', 'words'];
@@ -498,6 +503,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
     if (url.pathname === '/ws') {
+      if (!wsAllowed(request)) return new Response('busy', { status: 429 });
       const code = cleanCode(url.searchParams.get('code'));
       if (!CODE_PATTERN.test(code)) return new Response('bad room code', { status: 400 });
       return roomStub(env, code).fetch(request);
@@ -524,7 +530,12 @@ export default {
         return json({ ok: false, error: 'جرّبت أكواد كتير، استنى شوية وجرب تاني' }, 429);
       }
       try {
-        return json(await handle(env, url.pathname, body));
+        const res = await handle(env, url.pathname, body);
+        const refused = res && (res.gone || res.kicked || res.error === 'ROOM_NOT_FOUND' || res.error === 'NOT_IN_ROOM');
+        if (refused && url.pathname !== '/create' && url.pathname !== '/join' && !refusedAllowed(request)) {
+          return json({ ok: false, error: 'جرّبت أكواد كتير، استنى شوية وجرب تاني' }, 429);
+        }
+        return json(res);
       } catch (err) {
         console.error(url.pathname, err && err.stack || err);
         return json({ ok: false, error: 'مش قادرين نوصل للسيرفر، جرّب تاني' }, 500);

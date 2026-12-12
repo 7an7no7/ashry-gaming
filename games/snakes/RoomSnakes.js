@@ -23,6 +23,7 @@
 
 const SNAKES_GRACE_MS = 1500;          // the server's clock acts this long after the phones'
 const SNAKES_EARLY_MS = 400;           // a roll this close to readyAt is taken (clocks and networks differ)
+const SNAKES_QUIET_MS = 38000;         // «العب بداله» for a phone that is here: the phones' 40 s (snkHostButtons) less 2 s for networks and clocks
 
 const snakesRoll6 = () => snakesDie();
 
@@ -203,7 +204,14 @@ const snakesAfter = (room) => {
     s.endsAt = secs && s.turn && s.turn.pid ? Math.max(Date.now(), s.readyAt || 0) + secs * 1000 : null;
     s.clockSeq = s.turnSeq;
   }
+  snakesMarkQuiet(room);
   s.board = snakesBoard(room);
+};
+
+/** When the table saw this turn begin (the phones' turnSince, keyed on turnSeq): kept off the views, in room._snkQuiet. */
+const snakesMarkQuiet = (room) => {
+  const key = String((room.shared || {}).turnSeq || 0);
+  if (!room._snkQuiet || room._snkQuiet.key !== key) room._snkQuiet = { key: key, at: Date.now() };
 };
 
 const snakesNewRoomGame = (room, playerId, action, p) => {
@@ -295,6 +303,12 @@ const snakesAction = (room, playerId, action, payload) => {
     requireMoveOn(room, playerId);
     if (s.phase !== 'play' || staleTap(p, 'seq', s.turnSeq)) return;
     if (Date.now() < (s.readyAt || 0) - SNAKES_EARLY_MS) return;
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, SB4): who is connected comes from room.js for this one move (`_online`).
+    snakesMarkQuiet(room);
+    const up = s.turn && s.turn.pid;
+    const here = !!up && Array.isArray(room._online) && room._online.indexOf(up) !== -1 && !isRoomBot(room, up);
+    if (here && Date.now() - room._snkQuiet.at < SNAKES_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     snakesAuto(room, 'host');
     snakesAfter(room);
     return;

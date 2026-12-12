@@ -800,6 +800,7 @@ Each one in full - what happened, why, and the fix - is in `notes/traps.md` (mov
 - A margin rule on `.row > * + *` loses to the item's own `margin: 0`.
 - An isolate inside an isolate hides its letters from the outer one.
 - The scratchpad is shared by every agent of a session.
+- A play-for check on the server needs room.js to pass that action's `_online` (golf's is `playFor`).
 - A probe's needle must be whole: `"x":3,"y":4` matches inside `"y":45`.
 - A vote that falls back to the host can ask the writer about their own word, or a TV with no buttons.
 - A cycle in chunk dependencies must not be walked both ways.

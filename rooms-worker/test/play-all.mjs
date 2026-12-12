@@ -545,9 +545,14 @@ async function teamChessRobots() {
     await J.must('move', { from: 'g1', to: 'f3', move: 0 });
     await all(two.concat([S]), (s) => s.shared.chess.moves >= 2 && s.shared.stage === 'name' && s.shared.chess.g.turn === 0,
       'handbrain: the Hand plays the knight; Black\'s computer Brain and Hand answer on the server\'s clock', 12000);
-    // The host plays for a quiet Hand.
+    // The host plays for a quiet Hand: never while the Hand is here and thinking (the audit of 11 Dec
+    // 2026, X5), once it has gone away.
     await H.must('name', { kind: 1, n: 2 });
+    check((await H.act('skipTurn', { move: 2, stage: 'move' })).ok === false, 'handbrain: "play for" waits while the Hand is here and thinking');
+    J.close();
+    await H.waitFor((s) => s.players.find((p) => p.id === J.pid).online === false, 'handbrain: the quiet Hand shows as away', 15000);
     await H.must('skipTurn', { move: 2, stage: 'move' });
+    await J.connect();
     await all(two, (s) => s.shared.chess.moves >= 3 && s.shared.chess.hist.length >= 3, 'handbrain: the host plays a pawn for a quiet Hand');
     check(H.state.shared.calls.some((c) => c.kind === 1 && c.n === 2), 'handbrain: what the Brain named is kept for the log');
     await H.waitFor((s) => s.shared.chess.g.turn === 0 && s.shared.stage === 'name', 'handbrain: back to White', 12000);
@@ -3223,7 +3228,7 @@ async function coreSeg() {
   for (const b of bots) await b.must('submit', { text: 'وصف ' + b.name });
   await all(bots, (s) => s.shared.step === 3 && s.shared.kind === 'draw', 'and draws again');
   for (const b of bots) await b.must('submit', { strokes: [] });
-  await all(bots, (s) => s.shared.phase === 'reveal' && s.shared.chain && s.shared.chain.steps.length === 4 && s.shared.reveal.chain === 0, 'the last step opens the reveal');
+  await all(bots, (s) => s.shared.phase === 'reveal' && s.shared.chain && s.shared.chain.stepCount === 4 && s.shared.chain.steps.length === 1 && s.shared.reveal.chain === 0, 'the last step opens the reveal, showing only its first step');
   check(bots.every((b) => !b.state.you || !b.state.you.task), 'no tasks left on the phones');
   await A.must('revealNext');
   await all(bots, (s) => s.shared.reveal.step === 1, 'the host steps through a chain');
@@ -5558,12 +5563,22 @@ async function screwSeg() {
     for (let round = 0; round < 7 && !finished; round++) {
       await skOnward();
       await skReadyAll();
+      // «تخطي» is only for a phone that is gone (the audit of 11 Dec 2026, W2): the other three step
+      // away for the round's play, so the host may skip them, and come back for its end.
+      const away = [B, C, D];
+      away.forEach((b) => b.close());
+      skBots = [A];
+      skView = [A, skTV];
+      await A.waitFor((s) => away.every((b) => s.players.find((p) => p.id === b.pid).online === false), 'skrew: the other three show as away', 15000);
       let turns = 0;
       while (sks().phase === 'play') {
-        if (skUp() !== F) { await skDo(A, 'skipTurn'); continue; }
+        if (sks().turn.pid !== me) { await skDo(A, 'skipTurn'); continue; }
         if (turns++ > 150 && !sks().caller) { await skDo(F, 'screw'); continue; }
         await finisherTurn();
       }
+      for (const b of away) await b.connect();
+      skBots = [A, B, C, D];
+      skView = [A, B, C, D, skTV];
       const s = sks();
       const r = s.results;
       if (r && r.finisher) {
@@ -5767,15 +5782,26 @@ async function screwSeg() {
     await skSettle(started.state.version);
     for (const b of K) await skDo(b, 'ready');
     check((await skTry(skUp(), 'screw')) === false, 'skrew: سكرو before the lap chosen is refused');
+    // The host never skips their own turn (the phone doesn't offer it): they play it.
+    while (skUp() === K[0]) await skDrawTurn(new Set());
     const skipped = skUp();
     await skDo(skipped, 'draw');
     const card = skipped.state.you.drawn;
     const notHost = K.find((b) => b !== K[0]);
     check((await skTry(notHost, 'skipTurn')) === false, 'skrew: only the host skips a turn');
+    // «تخطي» is for a phone that is gone (the audit of 11 Dec 2026, W2): never while it is here.
+    check((await skTry(K[0], 'skipTurn')) === false, 'skrew: no skip while the player up is here');
+    skBots = K.filter((b) => b !== skipped);
+    skView = skBots.slice();
+    skipped.close();
+    await K[0].waitFor((s) => s.players.find((p) => p.id === skipped.pid).online === false, 'skrew: the quiet phone shows as away', 15000);
     await skDo(K[0], 'skipTurn');
+    await skipped.connect();
+    skBots = K;
+    skView = K.slice();
     check(sks().turn.pid !== skipped.pid && sks().pile.slice(-1)[0] === card && skipped.state.you.drawn === null && sks().events.some((e) => e.type === 'skip' && e.pid === skipped.pid),
       'skrew: the host skips a player: the drawn card is thrown and the turn passes');
-    while (skUp() === K[0]) await skDo(K[0], 'skipTurn');
+    while (skUp() === K[0]) await skDrawTurn(new Set());
     const leaver = skUp();
     await skDo(leaver, 'draw');
     const seat = sks().order.indexOf(leaver.pid);

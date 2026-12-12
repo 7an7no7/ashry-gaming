@@ -311,6 +311,8 @@ waits for it, but not for your own move: `domOwnMoveWaiting` (a `play`,
   `domSlateStyleOn`); the slate's colours are its own (wood, a dark green board,
   chalk), the same in both themes, like the ivory tiles. `domScoreChips` was removed.
 
+**«العب بداله» on the server too** (the audit of 11 Dec 2026, UD2): `skipTurn` is refused («استنى شوية: لسه بيلعب دوره») while the player up is connected and has held the turn under 38 s (`DOMINO_QUIET_MS`, the phones' 40 s less 2 s for networks and clocks), counted from `room._domino.quietAt`, stamped in `dominoSync` whenever `turnSeq` changes. A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

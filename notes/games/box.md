@@ -211,3 +211,5 @@ computer players, the TV optional.
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.
+
+**The thief's clues (12 Dec 2026, OQ1 of the audit of 11 Dec).** «هيكسب فلوس», «فيه فلوس هتتحرك» and «هيأثر على لاعب تاني» are dealt for the thief only while the second richest player has `BOX_STEAL_SURE` (90): the clues come before the bids, and an insured victim pays 50 and then loses half of half. Below that the box carries `dry` and `boxHasTrait` says no to those three, as the bill and the scorpion lost theirs.

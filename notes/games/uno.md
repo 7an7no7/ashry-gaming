@@ -237,6 +237,8 @@ Picked from the ideas page of 7 Oct 2026 (round three); the owner asked no extra
 
 - **896 Rounds: the points fly to the winner.** At a round's end in points mode, once the hands have turned over, each hand that paid sends card backs flying from its points to the winner's (`unoRevealCount` / `unoFlowCard`: one hand after another, 0.8 s apart; up to five backs, more for a heavier hand; transform and opacity only), and the winner's «+» counts up hand by hand to the round's `gained` instead of jumping to it. The result's `data-reveal-ms` waits for the last one, so the confetti comes after. With motion off the numbers are written at once, as before.
 
+**«العب بداله» on the server too** (the audit of 11 Dec 2026, UD2): `skipTurn` used to play for anyone at any time, the phones' 40 s wait being the only check. Now it is refused («استنى شوية: لسه بيلعب دوره») while the player up is connected and has held the turn under 38 s (`UNO_QUIET_MS`, the phones' 40 s less 2 s for networks and clocks), counted from `room._uno.quietAt`, stamped in `unoSync` whenever `turnSeq` changes (`unoMarkQuiet`). A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

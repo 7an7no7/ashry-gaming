@@ -152,6 +152,8 @@ the client's are both **`bughouse`** (`room-bughouse`, `ROOM_GAMES.bughouse`,
   (each kind drawn with its count), and its name («لوحة 2 · لوحة شريكك»). The idea's premise
   ("a static flat board") didn't hold; the new gap chip (1006) shows on the partner's line too.
 
+**«العب بداله» on the server too** (the audit of 11 Dec 2026, X5): `skipTurn` on a board is refused («استنى شوية: لسه بيلعب دوره») while the player up there is connected and has held the turn under 38 s (`BUG_QUIET_MS`, the phones' 40 s less 2 s for networks and clocks), counted from that board's clock (`clock.at`, the turn's start; the first move's from the deal, `startAt - BUG_START_MS`, as the phones count it). A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

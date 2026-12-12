@@ -589,7 +589,11 @@ ROOM_GAMES.bumper = {
     const me = Room.me;
     const driver = (state.players || []).some(p => p.id === me && !p.bot);
     if (bmp.me && bmp.me.round !== s.round) bmp.me = null;
-    const sig = ['bmp', s.round, s.phase, bmp.mode, bmp.tilt.auto, bmpHasScreen(state), state.youAreHost, driver, appState.lang,
+    // A driver's controller is never rebuilt for the TV going on or off line or a new host: those two
+    // lines are painted in place (bmpPhoneSlots), since a rebuild mid-drag gave the finger still down a
+    // new pad that never heard its pointerdown, and steering died until it was lifted.
+    const inPlace = driver && s.phase !== 'over';
+    const sig = ['bmp', s.round, s.phase, bmp.mode, bmp.tilt.auto, inPlace ? '' : bmpHasScreen(state) + '/' + !!state.youAreHost, driver, appState.lang,
       s.phase === 'over' ? JSON.stringify(s.results) + JSON.stringify(s.wins) + JSON.stringify(s.picks || {}) : '',
       // The shirt's number is painted in place below, not rebuilt: a teammate ahead leaving renumbers it,
       // and a rebuild mid-drag left the finger still down on a pad that never heard it.
@@ -599,6 +603,8 @@ ROOM_GAMES.bumper = {
       if (s.phase === 'over') return bmpOverHtml(state, s, t) + (driver ? bmpGarageHtml(state) : '') + renderRoomPlayerStrip(state);
       const color = bmpColorOf(state, me);
       const noTv = bmpHasScreen(state) ? '' : bmpNeedTvHtml(t, 'div');
+      // (display: contents: an empty slot makes no box, so no gap in the column.)
+      const slot = (name, html) => `<div data-bmp-slot="${name}" style="display: contents">${html}</div>`;
       const ink = bmpCarInk(color);
       const acts = `
         <div class="bmp-acts">
@@ -616,7 +622,7 @@ ROOM_GAMES.bumper = {
             <div class="bmp-land__top">
               ${bmpStatusHtml(state, true)}
               <button type="button" class="btn btn--ghost btn--xs btn--auto bmp-land__back" onclick="bmpSetMode('stick')">${escapeHTML(t.bmp_back_stick)}</button>
-              ${state.youAreHost ? `<button type="button" class="btn btn--ghost btn--xs btn--auto" onclick="roomAct('endNow', {})">${escapeHTML(t.bmp_end_now)}</button>` : ''}
+              ${slot('host', bmpPhoneHostHtml(state, t, true))}
             </div>
             <div class="bmp-land__main">
               <div class="bmp-land__side">
@@ -633,11 +639,10 @@ ROOM_GAMES.bumper = {
               </div>
             </div>
           </div>
-          ${noTv}</div>`;
+          ${slot('notv', noTv)}</div>`;
       }
-      const host = state.youAreHost ? roomHostRow([[t.bmp_end_now, "roomAct('endNow', {})", 'ghost']]) : '';
       return `<div class="bmp" id="bmp-phone">
-        ${bmpStatusHtml(state, false)}${noTv}
+        ${bmpStatusHtml(state, false)}${slot('notv', noTv)}
         <div class="bmp-pad" id="bmp-pad" style="--car:${color}" aria-label="${escapeHTML(t.bmp_stick)}">
           <div class="bmp-pad__ring"></div><div class="bmp-pad__knob" id="bmp-knob"></div>
         </div>
@@ -647,8 +652,9 @@ ROOM_GAMES.bumper = {
           <button type="button" class="segmented__item" onclick="bmpSetMode('tilt')">${escapeHTML(t.bmp_tilt)}</button>
         </div>
         <p class="bmp-hint">${escapeHTML(bmpModeLine(st, t))}</p>
-        ${host}${renderRoomPlayerStrip(state)}</div>`;
+        ${slot('host', bmpPhoneHostHtml(state, t, false))}${renderRoomPlayerStrip(state)}</div>`;
     });
+    if (inPlace) bmpPhoneSlots(el, state, t);
     refreshRoomPlayerStrip(el, state);
     if (s.phase === 'over') bmpCarSync(state);
     if (bmpIsBall(s)) {
@@ -662,6 +668,22 @@ ROOM_GAMES.bumper = {
     bmpPaintPhone();
   }
 };
+
+/** The host's «end now» on a driver's phone: in the tilt screen's top row, or a row of its own. */
+function bmpPhoneHostHtml(state, t, tilt) {
+  if (!state.youAreHost) return '';
+  return tilt ? `<button type="button" class="btn btn--ghost btn--xs btn--auto" onclick="roomAct('endNow', {})">${escapeHTML(t.bmp_end_now)}</button>`
+    : roomHostRow([[t.bmp_end_now, "roomAct('endNow', {})", 'ghost']]);
+}
+
+/** The «no TV» line and the host's button, painted in place when they change (not by a rebuild: the pad stays). */
+function bmpPhoneSlots(el, state, t) {
+  const want = { notv: bmpHasScreen(state) ? '' : bmpNeedTvHtml(t, 'div'), host: bmpPhoneHostHtml(state, t, bmp.mode === 'tilt') };
+  el.querySelectorAll('[data-bmp-slot]').forEach((box) => {
+    const html = want[box.dataset.bmpSlot];
+    if (html !== undefined && box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  });
+}
 
 /** The phone's own car: the balloons, the score, the place - big. Filled in by bmpPaintPhone. */
 function bmpStatusHtml(state, compact) {
@@ -1814,14 +1836,27 @@ TV_GAMES.bumper = {
     if (s.phase !== 'play') { bmpTvStop(true); return; }
     if (!bmpIsLead(state)) {
       // Another screen is the lead now: this one stops being its voice (it went on echoing the phones'
-      // pings as the lead). Its rink and save are kept: made lead again, it carries on from them.
+      // pings as the lead), and lets go of its rink and its save: the other screen drove the round on
+      // from here, so made lead again it would jump everyone back to where it left them. It takes over
+      // from the room's state (the start spots, the server's score in «كورة»), as any screen taking over.
+      // (No rink in this tab yet - a reload's first state - leaves the save for bmpTvRestore; and with
+      // no other screen online nobody drove it on, so this one keeps its rink for when it is back.)
+      const g = bmp.tv;
       bmpTvStop(true);
-      if (bmp.tv) bmp.tv.lead = false;
+      if (g) g.lead = false;
+      if (g && bmpTvOtherScreen(state)) bmpTvLetGo(g);
       return;
     }
     bmpTvStart(state, rebuilt);
   }
 };
+
+const bmpTvOtherScreen = (state) => (state.screens || []).some(x => x.online && x.id !== Room.me);
+/** Lets go of a stopped rink and its save: the next lead start builds the round from the room's state. */
+function bmpTvLetGo(g) {
+  if (bmp.tv === g) bmp.tv = null;
+  try { const saved = JSON.parse(sessionStorage.getItem(BMP_TV_SAVE) || 'null'); if (saved && saved.key === g.key) sessionStorage.removeItem(BMP_TV_SAVE); } catch (e) {}
+}
 
 function bmpToggleStats() {
   bmp.stats = !bmp.stats;

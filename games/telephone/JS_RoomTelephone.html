@@ -283,7 +283,7 @@ ROOM_GAMES.telephone = {
         ${mine ? `<p class="field__hint" style="text-align:center">🎤 ${escapeHTML(t.tele_your_turn_tell || '')}</p>` : ''}
         <div class="cn-score">
           <span class="cn-score__role">${escapeHTML((t.tele_chain_of || '').replace('{name}', chain.ownerName || ''))}</span>
-          <span class="badge badge--accent">🔗 ${ltrFrac(r.chain + 1, s.chainCount || 1)} · ${escapeHTML(t.tele_step || '')} ${ltrFrac(r.step + 1, chain.steps.length)}</span>
+          <span class="badge badge--accent">🔗 ${ltrFrac(r.chain + 1, s.chainCount || 1)} · ${escapeHTML(t.tele_step || '')} ${ltrFrac(r.step + 1, chain.stepCount || chain.steps.length)}</span>
         </div>
         ${r.step > 0 && chain.steps[0] ? `<p class="field__hint" style="text-align:center">${escapeHTML(t.tele_started_with || '')}: <b>${escapeHTML(chain.steps[0].text || '')}</b></p>` : ''}
         ${teleStepHtml(step, t, false, r.step === 0)}
@@ -345,7 +345,7 @@ TV_GAMES.telephone = {
       const step = chain.steps[r.step] || {};
       return `
         <div class="tv-trivia">
-          <div class="tv-top"><span class="tv-pill">🎤 ${escapeHTML((t.tele_chain_of || '').replace('{name}', chain.ownerName || ''))}</span><span class="tv-pill">🔗 ${ltrFrac(r.chain + 1, s.chainCount || 1)} · ${escapeHTML(t.tele_step || '')} ${ltrFrac(r.step + 1, chain.steps.length)}</span></div>
+          <div class="tv-top"><span class="tv-pill">🎤 ${escapeHTML((t.tele_chain_of || '').replace('{name}', chain.ownerName || ''))}</span><span class="tv-pill">🔗 ${ltrFrac(r.chain + 1, s.chainCount || 1)} · ${escapeHTML(t.tele_step || '')} ${ltrFrac(r.step + 1, chain.stepCount || chain.steps.length)}</span></div>
           ${step.kind === 'text'
             ? `<div class="tv-center"><div class="tv-eyebrow">${escapeHTML(step.byName && r.step > 0 ? (t.tele_wrote || '').replace('{name}', step.byName) : (t.tele_started_with || ''))}</div><div class="tv-title">${escapeHTML(step.text || '') || '—'}</div></div>`
             : `<div class="tv-eyebrow tv-center-text">${escapeHTML((t.tele_drew || '').replace('{name}', step.byName || '…'))}</div><div class="tv-canvas"><canvas id="draw-canvas" width="512" height="512"></canvas></div>`}

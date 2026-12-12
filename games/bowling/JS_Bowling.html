@@ -2021,12 +2021,16 @@ function bowlRoomShot(shot) {
   if (!before) return;
   bowlRoom.mine = { turnSeq: s.turnSeq, at: Date.now(), shot: shot };
   bowlRoomPlay(state, { seq: (s.throwSeq || 0) + 1, pid: Room.me, before: before.slice(), shot: shot }, true);
-  const mine = bowlRoom.mine;
+  const mine = bowlRoom.mine, key = bowlRoom.key, want = (s.throwSeq || 0) + 1;
   Promise.resolve(roomAct('throw', Object.assign({ seq: s.turnSeq }, shot))).then(ok => {
     // Refused or lost («مش دورك», no connection): the toast says so now, so the lane does too -
     // re-racked and the swipe back at once, not after bowlRoomOwnLanded's 6 s wait. (If the server
     // did take it after all, its state replays that ball through bowlRoomNext.)
-    if (ok !== false || bowlRoom.mine !== mine) return;
+    // Taken but dropped as stale (the turn had moved on: the server answers ok and throws nothing):
+    // the state the answer brought has no new ball, so the lane is given back the same way.
+    const st = Room.state;
+    const dropped = ok !== false && st && st.game === 'bowling' && key === bowlRoom.key && (bowlShared(st).throwSeq || 0) < want;
+    if ((ok !== false && !dropped) || bowlRoom.mine !== mine) return;
     bowlRoom.mine = null;
     bowlGfxCancel();
     bowlRoom.busy = false;

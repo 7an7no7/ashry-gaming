@@ -216,6 +216,7 @@ rules are named `chess4` / `CHESS4_` and the page's code `ch4`.
 
 ## The audit of 11 Dec 2026: fixed
 
+- **«العب بداله» on the server too** (X5): `skipTurn` is refused («استنى شوية: لسه بيلعب دوره») while the seat up is connected and has held the turn under 38 s (`CHESS4_QUIET_MS`, the phones' 40 s less 2 s for networks and clocks), counted from `room._ch4Quiet` (`chess4MarkQuiet`, stamped in `chess4After` when `turnSeq` changes; an off-turn elimination that keeps the turn's number keeps its time too). A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
 - **The +20 for a discovered-check mate goes to the discoverer again** (X1, a regression of 83484ba):
   `chess4Play` keeps a check's giver while the set of seats attacking that king is unchanged, so a
   bystander's move between the discovery and the mate no longer takes it; a check a move adds, or one it

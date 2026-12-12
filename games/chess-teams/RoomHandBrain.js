@@ -61,6 +61,7 @@ const HB_SEATS = 4;
 const HB_CALLS_KEPT = 10;
 const HB_RECALL_MS = 3000;          // the Brain may change the call this long (the phone counts it down)
 const HB_RECALL_GRACE_MS = 800;     // and a change on its way when the count ends still counts
+const HB_QUIET_MS = 38000;          // «العب بداله» for a phone that is here: the phones' 40 s (hbHostRow) less 2 s for networks and clocks
 const HB_RECALL_FAST_MS = 1000;     // the window when nobody has to think next: a computer Hand, or the one move the call leaves made for the Hand
                                     // (3000 + 800 -> 1000 + 800 there; the owner, 8 Oct 2026: felt slow); s.named.ms, which the phones count
 const HB_HARD_NODES = 600;          // positions the hard computer Hand looks at for each move of the named kind
@@ -86,6 +87,13 @@ const hbActor = (s) => {
   if (!s || s.phase !== 'play' || !s.chess || s.chess.result) return null;
   const team = (s.teams || [])[s.chess.g.turn] || [];
   return s.stage === 'name' ? team[0] : team[1];
+};
+
+/** When the table saw this step begin (the phones' turnSince, keyed on the round, the move and the stage), in room._hbQuiet. */
+const hbMarkQuiet = (room) => {
+  const s = room.shared || {};
+  const key = [s.round || 0, s.chess ? s.chess.moves : 0, s.stage || ''].join('|');
+  if (!room._hbQuiet || room._hbQuiet.key !== key) room._hbQuiet = { key: key, at: Date.now() };
 };
 
 /** Where a player sits: { team, role: 0 brain | 1 hand }, or null. */
@@ -191,6 +199,7 @@ const hbNewGame = (room, playerId, action, p) => {
   room.shared.board = scoreboardOf(room);
   room.secrets = {};
   room.phase = 'play';
+  hbMarkQuiet(room);
 };
 
 const hbEnd = (room, res) => {
@@ -218,6 +227,7 @@ const hbName = (room, kind) => {
   s.calls = (s.calls || []).concat([{ n: bd.moves, team: bd.g.turn, kind: k, by: s.named.by }]).slice(-HB_CALLS_KEPT);
   s.callSeq = (s.callSeq || 0) + 1;
   s.stage = 'move';
+  hbMarkQuiet(room);
 };
 
 /** Can the Brain still change the call? Until the Hand touches a piece, and HB_RECALL_MS (+ the network's grace).
@@ -261,6 +271,7 @@ const hbMove = (room, p, auto) => {
   if (res) { hbEnd(room, res); return; }
   s.stage = 'name';
   s.named = null;
+  hbMarkQuiet(room);
 };
 
 /* --- the computer: a Brain and a Hand ------------------------------------------------- */
@@ -377,6 +388,12 @@ const handBrainAction = (room, playerId, action, payload) => {
     // The host plays for a phone gone quiet, as an easy computer player would.
     requireMoveOn(room, playerId);
     if (s.phase !== 'play' || bd.result || staleTap(p, 'move', bd.moves) || (p.stage && p.stage !== s.stage)) return;
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, X5): who is connected comes from room.js for this one move (`_online`).
+    hbMarkQuiet(room);
+    const up = hbActor(s);
+    const here = !!up && Array.isArray(room._online) && room._online.indexOf(up) !== -1 && !isRoomBot(room, up);
+    if (here && Date.now() - room._hbQuiet.at < HB_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     const mv = hbAutoMove(room, 'easy');
     if (!mv) return;
     if (mv.action === 'name') hbName(room, mv.payload.kind);

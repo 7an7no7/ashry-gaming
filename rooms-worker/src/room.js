@@ -939,7 +939,7 @@ export class Room extends DurableObject {
     // anyone to press their "move on" buttons (requireHost in RoomGames.js).
     if (pid !== before.hostId && this.hostAway()) next._hostAway = true;
     // And who is connected, for a "play for" that only a quiet phone may get (بنك الحظ's skipTurn).
-    if (action === 'skipTurn') next._online = Array.from(this.onlineIds());
+    if (action === 'skipTurn' || action === 'playFor') next._online = Array.from(this.onlineIds());
     // The pack for this move only (roomPackAdopt in RoomGames.js keeps what the game needs).
     if (pack) next._packIn = pack;
     // The screens online for this move only (عربيات التصادم starts only with one).
@@ -980,7 +980,11 @@ export class Room extends DurableObject {
     const nightSig = (r) => JSON.stringify([r.night || null, r.nightx || null]);
     if (next.crew && nightSig(next) !== nightSig(before)) this.recordCrew().catch(() => {});
 
-    const quick = QUICK_ACTIONS.has(action);
+    // A phone past 50 moves in the window is saved like a quick move, at most every QUICK_SAVE_MS
+    // (SV1, the audit of 11 Dec 2026): under the brake one phone could still make ~100 writes a second.
+    // Its moves still land at once; only the storage write waits a moment.
+    const r = this.moveRate && this.moveRate.get(pid);
+    const quick = QUICK_ACTIONS.has(action) || !!(r && r.n > 50);
     await this.save(quick);
     if (memory && Object.keys(memory.changed).length) {
       this.memoryStub().write(memory.changed).catch(() => {});

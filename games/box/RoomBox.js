@@ -96,6 +96,17 @@ const BOX_TRAITS = {
 // «others» is the thief's alone now: a trait of one kind is the strongest, as luck and alive are.
 const BOX_TRAIT_STRENGTH = { gain: 2, lose: 2, nomoney: 2, moves: 1, others: 3, alone: 1, luck: 3, shiny: 2, alive: 3 };
 
+// The thief takes half of the richest other player, so when nobody else could lose anything
+// it takes nothing, and «هيكسب فلوس» / «فيه فلوس هتتحرك» / «هيأثر على لاعب تاني» would lie, as they
+// did for the bill and the scorpion (OQ1, the audit of 11 Dec 2026). The clues come before the
+// bids, so the winner is unknown: the thief is sure to take something only while the second
+// richest player has BOX_STEAL_SURE (an insured victim pays 50, then loses half of half).
+const BOX_STEAL_SURE = 90;
+const boxHasTrait = (b, t) => {
+  if (b.kind === 'steal' && b.dry && (t === 'gain' || t === 'moves' || t === 'others')) return false;
+  return (BOX_TRAITS[t] || []).indexOf(b.kind) !== -1;
+};
+
 /** Every true clue for this box. `prev` is the kind of the box opened before it (or null). */
 const boxClueCandidates = (b, prev, rnd) => {
   const r = rnd || Math.random;
@@ -104,7 +115,7 @@ const boxClueCandidates = (b, prev, rnd) => {
   const shuf = (list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   others.forEach(k => out.push({ id: 'not:' + k, s: 1, k: 'not', v: { a: k } }));
   Object.keys(BOX_TRAITS).forEach(t => {
-    const yes = BOX_TRAITS[t].indexOf(b.kind) !== -1;
+    const yes = boxHasTrait(b, t);
     // A trait held by one kind only would name it: its "yes" is the strongest; its "no" is weak.
     if (yes) out.push({ id: 'is:' + t, s: BOX_TRAIT_STRENGTH[t], k: 'is_' + t, v: {} });
     else if (t === 'luck' || t === 'alive' || t === 'shiny') out.push({ id: 'no:' + t, s: 1, k: 'no_' + t, v: {} });
@@ -128,7 +139,7 @@ const boxClueCandidates = (b, prev, rnd) => {
 /** Is this clue true for this box? The same test the tests hold every clue to. */
 const boxClueTrue = (c, b, prev) => {
   if (!c || !b) return false;
-  const tr = (t) => (BOX_TRAITS[t] || []).indexOf(b.kind) !== -1;
+  const tr = (t) => boxHasTrait(b, t);
   const [kind, t] = c.id.split(':');
   if (kind === 'not') return b.kind !== t;
   if (kind === 'is') return tr(t);
@@ -270,6 +281,7 @@ const boxNext = (room) => {
   s.box += 1;
   const b = h.deck[s.box];
   const prev = s.box > 0 ? h.deck[s.box - 1].kind : null;
+  if (b.kind === 'steal') { const m = here.map(id => s.money[id] || 0).sort((x, y) => y - x); b.dry = (m[1] || 0) < BOX_STEAL_SURE; }
   const clues = boxDealClues(b, prev, here.length, Math.random);
   h.clues = {};
   shuffled(here).forEach((id, i) => { h.clues[id] = clues[i % clues.length]; });

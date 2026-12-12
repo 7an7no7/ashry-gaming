@@ -345,6 +345,8 @@ Picked from the ideas page of 7 Oct 2026 (round three); the owner asked no extra
 
 - **888 The score card's hand fields move on.** Each hand total (`#sk-hand-<i>`, still `type="number"`, so the minus of a −1 hand is still typed) has `enterkeyhint="next"` (the last one `"done"`), and Enter goes to the next player's field (`skHandKey`, the order of the card: `skHandOrder` - in teams, the team cards' order; the finisher's empty hand skipped), the last one to «حفظ» (`#sk-save`, focused, not pressed: a slip of the finger never saves a round). The field's text is selected on arrival so a number is typed over.
 
+**«تخطي» on the server too** (the audit of 11 Dec 2026, W2): the phones offer «تخطي دور» only for a player whose phone is gone, and now `skipTurn` is refused («لسه موجود: استنى دوره») while the player up is connected - the host's own turn included. `closeBoom` (the host going on past phones that went quiet in a بوم) is unchanged, by design. A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
+
 ## History
 
 The day-by-day log of the work on this game is in `notes/log.md` (search it for the game's name); a new entry goes there, and anything that changes how the game works goes in this file.

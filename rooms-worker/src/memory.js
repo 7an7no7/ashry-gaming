@@ -12,7 +12,11 @@ const MEMORY_MAX_KEYS = 3000;
 export class PromptMemory extends DurableObject {
   /** Every list's history, as { key: "size|i,j,k" }. */
   async read() {
-    return Object.fromEntries(await this.ctx.storage.list());
+    // Kept in memory while the instance lives (SV1, the audit of 11 Dec 2026): every deal read the whole
+    // table from storage, so a phone sending deal moves in a loop was a full-table read each time.
+    // This object is the only writer, so the copy stays true; the values are strings.
+    if (!this.cache) this.cache = Object.fromEntries(await this.ctx.storage.list());
+    return { ...this.cache };
   }
 
   /**
@@ -33,6 +37,7 @@ export class PromptMemory extends DurableObject {
       }
     }
     const list = Object.keys(ok);
+    if (this.cache) Object.assign(this.cache, ok);
     // put() takes at most 128 keys at once.
     for (let i = 0; i < list.length; i += 128) {
       await this.ctx.storage.put(Object.fromEntries(list.slice(i, i + 128).map((k) => [k, ok[k]])));

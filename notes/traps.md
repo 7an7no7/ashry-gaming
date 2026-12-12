@@ -954,3 +954,7 @@ Describe It cards have three forbidden words, trivia choices are four different
 answers, Connections tiles don't repeat inside a puzzle, and nothing is listed
 twice (Arabic spelling variants count as the same word). Run it after editing any
 list - a wrong-length Wordle word makes that game unwinnable, not just odd.
+
+### A play-for check on the server needs room.js to pass that action's `_online`
+
+room.js gives a game the ids connected right now (`_online`) only for the actions it names (`skipTurn`, and since 12 Dec 2026 golf's `playFor`). A game whose «العب بداله» is another action and checks `room._online` finds it missing and plays for everyone (or, written the other way, for no one). Name the action in room.js when adding such a check (the audit of 11 Dec 2026, GE4).

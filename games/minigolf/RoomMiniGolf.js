@@ -64,6 +64,7 @@ const MG_T0_SLACK = 1500;       // a phone's hole clock may be this far from the
 const MG_INTRO_MS = 2500;       // the hole's name card, before its first clock starts
 const MG_BETWEEN_MS = 7000;     // the card between two holes
 const MG_SPLASH_MS = 900;       // the ball back on its spot after the water
+const MG_QUIET_MS = 28000;      // «اضرب بدل» for a phone that is here: the phones' 30 s (mgHostButtons) less 2 s for networks and clocks
 const MG_CLOCK_GRACE_MS = 0;   // the owner, 12 Dec 2026: no grace added here (only the short ones rose); the phone stops at clockAt
 
 const mgRoomOptions = (payload, prev) => {
@@ -306,6 +307,14 @@ const minigolfAction = (room, playerId, action, payload) => {
     if (s.settings.mode === 'turns' && s.turn !== target) {
       if (action === 'playFor') return;
       throw new Error('مش دورك');
+    }
+    if (action === 'playFor') {
+      // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+      // 2026, GE4): the wait counts as mgHostButtons counts it (in turns from the last roll anyone
+      // ended, else from this ball's); who is connected comes from room.js for this one move (`_online`).
+      const since = s.settings.mode === 'turns' ? Math.max(0, ...Object.values(s.balls).map(x => (x && x.restAt) || 0)) : (b.restAt || 0);
+      const here = Array.isArray(room._online) && room._online.indexOf(target) !== -1 && !isRoomBot(room, target);
+      if (here && Date.now() - since < MG_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     }
     // «ضربة هادية»: a phone that can't draw the course asks for the clock's gentle putt for its own ball.
     if (action === 'playFor' || p.auto) mgPutt(room, target, golfAutoShot(mgHole(s), b.at, Date.now() - s.startedAt), true);

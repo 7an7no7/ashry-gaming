@@ -18728,6 +18728,58 @@ console.log('• the secret mission');
   clock = realNow();
 }
 
+/* --- «العب بداله» only for a quiet phone, checked on the server (the audit of 11 Dec 2026: W2, X5, SB4, UD2, GE4) ---
+   Who is connected is `_online` (room.js, for this one move); a turn held 38 s (golf 28 s: the phones' 40 / 30 less
+   2 s) by a phone that is here may be played for, a phone that is gone at once; سكرو skips only a phone that is gone. */
+{
+  const GAMES = {
+    uno: { n: 3, up: (s) => s.turn.pid, key: (s) => s.turnSeq, skip: (s) => ['skipTurn', { seq: s.turnSeq }], quiet: 38000 },
+    domino: { n: 3, up: (s) => s.turn, key: (s) => s.turnSeq, skip: (s) => ['skipTurn', { seq: s.turnSeq }], quiet: 38000 },
+    snakes: { n: 3, up: (s) => s.turn.pid, key: (s) => s.turnSeq, skip: (s) => ['skipTurn', { seq: s.turnSeq }], quiet: 38000, ready: (s) => s.readyAt },
+    chess4: { n: 4, up: (s) => s.seats[s.g.turn], key: (s) => s.turnSeq, skip: (s) => ['skipTurn', { seq: s.turnSeq }], quiet: 38000 },
+    handbrain: { n: 4, up: (s) => s.teams[s.chess.g.turn][s.stage === 'name' ? 0 : 1], key: (s) => s.chess.moves + s.stage, skip: (s) => ['skipTurn', { move: s.chess.moves, stage: s.stage }], quiet: 38000 },
+    bughouse: { n: 4, up: (s) => s.seats[s.boards[0].g.turn], key: (s) => s.boards[0].moves, skip: (s) => ['skipTurn', { board: 0, move: s.boards[0].moves }], quiet: 38000, ready: (s) => s.startAt },
+    minigolf: { n: 3, start: { mode: 'turns' }, up: (s) => s.turn, key: (s) => s.turn + JSON.stringify(s.balls), skip: (s) => ['playFor', { target: s.turn, hole: s.hole, n: s.balls[s.turn].n }], quiet: 28000,
+      ready: (s) => Math.max(...Object.values(s.balls).map((b) => b.restAt || 0)) },
+    screw: { n: 3, up: (s) => s.turn.pid, key: (s) => s.turnSeq + s.turn.pid + s.turn.stage, skip: () => ['skipTurn', {}], quiet: Infinity }
+  };
+  for (const [game, G] of Object.entries(GAMES)) {
+    const ids = ['a', 'b', 'c', 'd'].slice(0, G.n);
+    const r = newRoom(ids);
+    applyRoomAction(r, 'a', 'chooseGame', { game });
+    applyRoomAction(r, 'a', 'start', G.start || {});
+    if (game === 'screw') r.shared.order.forEach((id) => applyRoomAction(r, id, 'ready', {}));
+    const from = clock;   // the turn began as the game started (the dice or the boards on show still count)
+    if (G.ready) clock = Math.max(clock, G.ready(r.shared) + 10);
+    const up = G.up(r.shared);
+    const key = G.key(r.shared);
+    const [action, payload] = G.skip(r.shared);
+    r._online = ids;
+    check(threw(() => applyRoomAction(r, 'a', action, payload)) && G.key(r.shared) === key, game + ': "play for" is refused while the player up is here and has just started');
+    if (G.quiet !== Infinity) {
+      clock = from + G.quiet - 1000;
+      check(threw(() => applyRoomAction(r, 'a', action, payload)), game + ': and still a second before the phones offer it');
+      clock = from + G.quiet + 500;
+      check(!threw(() => applyRoomAction(r, 'a', action, payload)) && G.key(r.shared) !== key, game + ': a turn held that long is played for, the player here or not');
+    } else {
+      clock += 10 * 60000;
+      check(threw(() => applyRoomAction(r, 'a', action, payload)), game + ': never while the player up is here, however long');
+      r._online = ids.filter((id) => id !== up);
+      check(!threw(() => applyRoomAction(r, 'a', action, payload)) && G.key(r.shared) !== key, game + ': a phone that is gone is skipped');
+    }
+    if (r.shared.phase === 'play' || r.shared.phase === 'memorize') {
+      if (G.ready) clock = Math.max(clock, G.ready(r.shared) + 10);
+      const up2 = G.up(r.shared);
+      const key2 = G.key(r.shared);
+      const [a2, p2] = G.skip(r.shared);
+      r._online = ids.filter((id) => id !== up2);
+      check(!threw(() => applyRoomAction(r, 'a', a2, p2)) && G.key(r.shared) !== key2, game + ': a phone that is gone is played for at once');
+    }
+    delete r._online;
+  }
+  clock = realNow();
+}
+
 Date.now = realNow;
 console.log(failed ? `\n${failed} failed` : '\nall room rules pass');
 process.exit(failed ? 1 : 0);

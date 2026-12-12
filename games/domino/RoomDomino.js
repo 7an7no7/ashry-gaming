@@ -43,6 +43,9 @@
    ========================================================================= */
 
 const DOMINO_GRACE_MS = 1500;      // the server's clock acts this long after the phones'
+// «العب بداله» for a phone that is here: only once the turn has been held this long - the phones'
+// 40 s (domHostButtons) less 2 s for the network and their clocks. A phone that is gone, any time.
+const DOMINO_QUIET_MS = 38000;
 const DOMINO_DRAW_MS = 10000;      // a turn clock leaves at least this long to play after a draw
 const DOMINO_EVENTS = 40;          // the moves every phone can still animate
 
@@ -93,6 +96,9 @@ const dominoSync = (room) => {
   const s = room.shared;
   const g = room._domino;
   if (!s || !g) return;
+  // When the table saw this turn begin (the phones' turnSince, keyed on turnSeq): every change ends here.
+  const quietKey = String(s.turnSeq || 0);
+  if (g.quietKey !== quietKey) { g.quietKey = quietKey; g.quietAt = Date.now(); }
   room.secrets = {};
   s.counts = {};
   dominoSeated(room).forEach(pid => {
@@ -416,6 +422,12 @@ const dominoAction = (room, playerId, action, payload) => {
     // The host moves a quiet phone on: the phone plays for it, as the clock would.
     requireMoveOn(room, playerId);
     if (s.phase !== 'play' || !s.turn || staleTap(p, 'seq', s.turnSeq)) return;
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, UD2): who is connected comes from room.js for this one move (`_online`).
+    const g = room._domino;
+    if (g.quietKey !== String(s.turnSeq || 0)) { g.quietKey = String(s.turnSeq || 0); g.quietAt = Date.now(); }
+    const here = Array.isArray(room._online) && room._online.indexOf(s.turn) !== -1 && !isRoomBot(room, s.turn);
+    if (here && Date.now() - (g.quietAt || 0) < DOMINO_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     dominoAuto(room, s.turn, 'host');
     dominoSync(room);
     return;

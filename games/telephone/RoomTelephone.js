@@ -98,11 +98,11 @@ const telephoneAction = (room, playerId, action, payload) => {
     if (staleTap(payload, 'at', r.chain + ':' + r.step)) return;
     const last = room._chains[r.chain].steps.length - 1;
     if (action === 'revealBack') {
-      if (r.step > 0) r.step -= 1;
+      if (r.step > 0) { r.step -= 1; publishTelephoneChain(room); }
       else if (r.chain > 0) { r.chain -= 1; r.step = room._chains[r.chain].steps.length - 1; publishTelephoneChain(room); }
       return;
     }
-    if (r.step < last) { r.step += 1; return; }
+    if (r.step < last) { r.step += 1; publishTelephoneChain(room); return; }
     if (r.chain < room._chains.length - 1) { r.chain += 1; r.step = 0; publishTelephoneChain(room); return; }
     s.phase = 'done';
     s.chain = null;
@@ -172,6 +172,9 @@ const publishTelephoneChain = (room) => {
   s.chain = {
     ownerId: ch.owner,
     ownerName: roomPlayerName(room, ch.owner),
-    steps: ch.steps.map(st => ({ kind: st.kind, byName: st.by ? roomPlayerName(room, st.by) : '', text: st.text, strokes: st.strokes }))
+    // Only the steps shown so far (PA6, the audit of 11 Dec 2026): the whole chain sat in every
+    // phone's state while its first step was on screen, the punchline a console away.
+    stepCount: ch.steps.length,
+    steps: ch.steps.slice(0, s.reveal.step + 1).map(st => ({ kind: st.kind, byName: st.by ? roomPlayerName(room, st.by) : '', text: st.text, strokes: st.strokes }))
   };
 };

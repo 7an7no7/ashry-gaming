@@ -40,6 +40,7 @@
    ========================================================================= */
 
 const CHESS4_GRACE_MS = 600;       // a move reaching the server this long after the flag still counts
+const CHESS4_QUIET_MS = 38000;     // «العب بداله» for a phone that is here: the phones' 40 s (ch4HostButtons) less 2 s for networks and clocks
 const CHESS4_LOG_MAX = 80;
 // The review of 1 Oct 2026:
 const CHESS4_FIRST_MS = 45000;     // with a clock, a seat's first move (before its clock runs) has this long, then it is played for them
@@ -161,7 +162,14 @@ const chess4After = (room, info) => {
   } else {
     chess4ClockTurn(s, now);
   }
+  chess4MarkQuiet(room);
   s.board = chess4Board(room);
+};
+
+/** When the table saw this turn begin (the phones' turnSince, keyed on turnSeq): kept off the views, in room._ch4Quiet. */
+const chess4MarkQuiet = (room) => {
+  const key = String((room.shared || {}).turnSeq || 0);
+  if (!room._ch4Quiet || room._ch4Quiet.key !== key) room._ch4Quiet = { key: key, at: Date.now() };
 };
 
 /** A move played for whoever is up (the phone, a bot, the host's "play for"). */
@@ -263,10 +271,13 @@ const chess4RoomOut = (room, seat, why) => {
   const same = s.g.turn === was && !s.g.over;
   const keepAt = same && s.clock ? s.clock.at : undefined;
   const keepFirst = same && s.clock ? s.clock.first : undefined;
+  const keepQuiet = room._ch4Quiet;
   chess4After(room, events);
   if (same) {
     if (s.clock) { s.clock.at = keepAt; s.clock.first = keepFirst; }
     s.turnSeq = seq;
+    room._ch4Quiet = keepQuiet;   // and the time it has been held, for «العب بداله»
+    chess4MarkQuiet(room);
   }
 };
 
@@ -298,6 +309,12 @@ const chess4Action = (room, playerId, action, payload) => {
     // The host plays one easy move for a phone that went quiet.
     requireMoveOn(room, playerId);
     if (s.phase !== 'play' || staleTap(p, 'seq', s.turnSeq)) return;
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, X5): who is connected comes from room.js for this one move (`_online`).
+    chess4MarkQuiet(room);
+    const up = s.seats[g.turn];
+    const here = Array.isArray(room._online) && room._online.indexOf(up) !== -1 && !isRoomBot(room, up);
+    if (here && Date.now() - room._ch4Quiet.at < CHESS4_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     const mv = chess4BotMove(g, 'easy');
     if (mv) chess4ApplyMove(room, mv, 'host');
     return;
@@ -370,6 +387,7 @@ const chess4PlayerLeft = (room, playerId, name) => {
   // Only when the leaver was up (the computer's turn starts now): off-turn, a bump would drop the
   // move the player who is up has in flight.
   if (s.g.turn === seat) s.turnSeq = (s.turnSeq || 0) + 1;
+  chess4MarkQuiet(room);
   s.board = chess4Board(room);
 };
 

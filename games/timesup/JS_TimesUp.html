@@ -760,8 +760,18 @@ function timesUpClearSave() {
 /** Called by restoreView for play-timesup: back to the current turn's ready card, or false. */
 function restoreTimesUp() {
   const g = typeof appState !== 'undefined' ? appState.timesup : null;
-  // The game finished (its result was up): back to the setup, without «the round was lost».
-  if (g && g.over) { setTimeout(() => { timesUpClearSave(); setView('setup-timesup'); }, 50); return true; }
+  // The game finished (its result was up): the result again (OP5, the audit of 11 Dec 2026), with
+  // its scores and teams kept for it; an older save without them goes to the setup quietly.
+  if (g && g.over) {
+    if (g.scores && g.teams && Array.isArray(g.teams[1]) && Array.isArray(g.teams[2])) {
+      if (timesUpState.turnClock) timesUpState.turnClock.stop();
+      Object.assign(timesUpState, { scores: { 1: g.scores[1] || 0, 2: g.scores[2] || 0 }, teams: { 1: g.teams[1].slice(), 2: g.teams[2].slice() }, turnClock: null, roundUndo: null, turnSum: null });
+      setView('play-timesup');
+      // A tick later: initializeApp closes every popup after restoreView has run.
+      setTimeout(() => finishTimesUpGrandFinale(true), 0);
+    } else setTimeout(() => { timesUpClearSave(); setView('setup-timesup'); }, 50);
+    return true;
+  }
   if (!g || !Array.isArray(g.deck) || !g.deck.length || !Array.isArray(g.currentRoundDeck)
     || (!g.currentRoundDeck.length && !(g.turnSum && Array.isArray(g.turnSum.cards)))
     || !g.teams || !Array.isArray(g.teams[1]) || !Array.isArray(g.teams[2]) || !g.teams[1].length || !g.teams[2].length
@@ -1226,7 +1236,7 @@ function endTimesUpRound() {
   startTimesUpRound(timesUpState.round + 1, left >= 3 ? left : 0);
 }
 
-function finishTimesUpGrandFinale() {
+function finishTimesUpGrandFinale(again) {
   const t = TRANSLATIONS[appState.lang] || {};
   const modal = document.getElementById('timesup-result-modal');
   const titleEl = document.getElementById('timesup-result-title');
@@ -1234,8 +1244,8 @@ function finishTimesUpGrandFinale() {
 
   // The last card is gone: ✅ behind the result sheet must not score again.
   timesUpState.currentCard = '';
-  // Not cleared: marked over, so a reload with the result up goes to the setup quietly (restoreTimesUp).
-  appState.timesup = { over: true };
+  // Not cleared: marked over with the result, so a reload with the result up shows it again (restoreTimesUp).
+  appState.timesup = { over: true, scores: { 1: timesUpState.scores[1], 2: timesUpState.scores[2] }, teams: { 1: timesUpState.teams[1].slice(), 2: timesUpState.teams[2].slice() } };
   if (typeof saveToLocal === 'function') saveToLocal();
   const score1 = timesUpState.scores[1];
   const score2 = timesUpState.scores[2];
@@ -1253,7 +1263,7 @@ function finishTimesUpGrandFinale() {
   }
 
   titleEl.innerText = winnerText;
-  confetti({ particleCount: 200, spread: 90 });
+  if (!again) confetti({ particleCount: 200, spread: 90 });
 
   detailEl.innerHTML = `
     <div class="grid grid-cols-2 gap-3 my-4">

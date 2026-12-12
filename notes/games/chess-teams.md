@@ -177,6 +177,7 @@ The owner's rules are in *The owner's specs*. Game id `handbrain`, view
 
 ## The audit of 11 Dec 2026: fixed
 
+- **المخ والإيد: «العب بداله» on the server too** (X5): `skipTurn` is refused («استنى شوية: لسه بيلعب دوره») while the Brain or Hand up is connected and has held the step under 38 s (`HB_QUIET_MS`, the phones' 40 s less 2 s for networks and clocks), counted from `room._hbQuiet` (`hbMarkQuiet`, keyed like the phone on the round, the move and the stage, stamped in `hbNewGame`, `hbName`, `hbMove`). A phone that is gone, a computer player, or a move with no `_online` (the rules tests) is played for at once; `room.js` hands the rules `_online` for this one move.
 - **شطرنج بالتصويت's vote clock** (the owner's D1): `VC_GRACE_MS` 400 → 800, and the phone shows time-up at
   the vote's `endsAt` exactly by the server's time (`vcArmZero`, a timer to `endsAt - roomServerNow()`):
   the clock shows 0 and the board stops taking votes then (`vcCanVote`); a vote already in flight still

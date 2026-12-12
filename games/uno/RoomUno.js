@@ -44,6 +44,9 @@ const UNO_MAX_PLAYERS = 12;     // the catalog's players: [1, 12] (two decks fro
 const UNO_DRAW_MS = 10000;      // a turn clock leaves at least this long to play or keep a card drawn
 const UNO_CATCH_DRAW = 2;          // caught without saying UNO: two cards
 const UNO_STACK_MODES = ['same', 'mixed'];
+// «العب بداله» for a phone that is here: only once the turn has been held this long - the phones'
+// 40 s (unoHostButtons) less 2 s for the network and their clocks. A phone that is gone, any time.
+const UNO_QUIET_MS = 38000;
 
 const unoAction = (room, playerId, action, payload) => {
   const p = payload || {};
@@ -78,12 +81,27 @@ const unoAction = (room, playerId, action, payload) => {
     requireMoveOn(room, playerId);
     if (staleTap(p, 'seq', s.turnSeq)) return;
     if (s.phase !== 'play' || !s.turn) return;
+    // Only for a phone that went quiet, as the phones draw it - checked here too (the audit of 11 Dec
+    // 2026, UD2): who is connected comes from room.js for this one move (`_online`).
+    unoMarkQuiet(room);
+    const up = s.turn.pid;
+    const here = Array.isArray(room._online) && room._online.indexOf(up) !== -1 && !isRoomBot(room, up);
+    if (here && Date.now() - (g.quietAt || 0) < UNO_QUIET_MS) throw new Error('استنى شوية: لسه بيلعب دوره');
     unoApply(room, () => unoAuto(room, 'host'));
     return;
   }
   // The turn's own moves. A tap aimed at a turn that has moved on is dropped quietly.
   if (staleTap(p, 'seq', s.turnSeq)) return;
   unoApply(room, () => unoMove(room, playerId, action, p));
+};
+
+/** When the table saw this turn begin (the phones' turnSince, keyed on turnSeq), for «العب بداله». */
+const unoMarkQuiet = (room) => {
+  const s = room.shared;
+  const g = room._uno;
+  if (!g || !s) return;
+  const key = String(s.turnSeq || 0);
+  if (g.quietKey !== key) { g.quietKey = key; g.quietAt = Date.now(); }
 };
 
 /** Runs a change, then writes what every phone may see. Actions, the clock and a leave all go through here. */
@@ -862,6 +880,7 @@ const unoSync = (room) => {
     return keep;
   });
   if (s.unoCatch && counts[s.unoCatch] !== 1) s.unoCatch = null;
+  unoMarkQuiet(room);
   room.secrets = {};
   unoSeated(room).forEach(id => {
     room.secrets[id] = {

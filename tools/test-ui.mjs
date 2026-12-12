@@ -381,6 +381,201 @@ if (ONLY.includes('screens')) {
   await closePhone(phone);
 }
 
+/* --- a TV's sig against its frame, run inside the page --------------------------------------- */
+// GEMINI.md *Traps*: a screen's signature must include everything its frame decides. renderRoomTv
+// (rooms/JS_RoomTv.html) rebuilds the TV only when its sig changes, so a field the frame draws and
+// the sig leaves out stays stale on the screen. __tvSigSweep(g, states, allow, also) takes each state, changes
+// one field of `shared` at a time (down to three keys deep: numbers +1, true/false flipped, strings
+// changed - a player's id to another player's -, arrays one item shorter or longer, a map one key
+// longer) and draws both; a change that alters the frame and leaves the sig as it was is a finding.
+// The clock, the dice and play-once motion are held still meanwhile, and Room.state reads the state
+// being drawn. `shared.dealId` is left alone: renderRoomTv's own sig carries it. A change that makes
+// frame or sig throw is counted, never a finding. Both the screen test and a harness run this text.
+const TV_SIG_SWEEP = `window.__tvSigSweep = function (g, states, allow, also) {
+  const t = TRANSLATIONS[appState.lang] || {};
+  const out = { tried: 0, threw: 0, seen: 0, bad: [], unstable: [] };
+  // An entry allows its path and everything under it ('board' is board.*.score too).
+  const allowed = (path) => allow.some((a) => { const x = a.split('.'); return x.length <= path.length && x.every((s, i) => s === '*' || s === path[i]); });
+  const held = { now: Date.now, pnow: performance.now, rnd: Math.random, mf: typeof motionFirst === 'function' ? motionFirst : null, room: Object.getOwnPropertyDescriptor(Room, 'state') };
+  const T0 = Date.now(), P0 = performance.now();
+  let cur = null, seed = 1;
+  Date.now = () => T0;
+  performance.now = () => P0;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  if (held.mf) motionFirst = () => false;
+  Object.defineProperty(Room, 'state', { get: () => cur, configurable: true });
+  // Element ids a frame numbers from a running counter (an SVG's gradients: domChalk1, gw49s) are
+  // named by their order in the frame, so two draws of one state read the same.
+  const canon = (f) => { const seen = new Map(); return f.replace(/(\\bid="|url\\(#|href="#)([^"')]+)/g, (m, a, v) => { if (!seen.has(v)) seen.set(v, 'id' + seen.size); return a + seen.get(v); }); };
+  const draw = (st) => { cur = st; seed = 1; try { const f = g.frame(st, t); return canon(typeof f === 'string' ? f : JSON.stringify(f)); } catch (e) { return null; } };
+  // also: a game whose after() repaints in place by a signature of its own (snakes' side column) is
+  // held to the two together.
+  const sign = (st) => { cur = st; try { return String(g.sig(st)) + (also ? '#' + window[also](st) : ''); } catch (e) { return null; } };
+  const flagged = new Set();
+  try {
+    states.forEach((st, si) => {
+      const where = 'state ' + (si + 1) + ' (' + ((st.shared && st.shared.phase) || st.phase) + ')';
+      // The sig first, as renderRoomTv asks it: some decide a hold there that the frame reads (المشنقة).
+      let s0 = sign(st), f0 = draw(st);
+      if (f0 === null || s0 === null) { out.unstable.push(where + ': its ' + (f0 === null ? 'frame' : 'sig') + ' throws'); return; }
+      // A frame that remembers what it has shown (المشنقة's last guess held on the board) draws a
+      // state's first sight once: then every state is drawn twice and the second draw counts.
+      let twice = false;
+      if (sign(st) !== s0 || draw(st) !== f0) {
+        twice = true;
+        s0 = sign(st); f0 = draw(st);
+        if (sign(st) !== s0 || draw(st) !== f0) { out.unstable.push(where + ': two draws of one state differ (something besides the state, held still here, changes the frame)'); return; }
+      }
+      const ids = (st.players || []).map((p) => p.id);
+      // A path is named with '*' for an index or a player's id, as the allow-list names it.
+      const norm = (path) => path.map((k) => (/^\\d+$/.test(k) || ids.indexOf(k) !== -1 ? '*' : k));
+      const variants = (v) => {
+        if (typeof v === 'number') return [v + 1];
+        if (typeof v === 'boolean') return [!v];
+        if (typeof v === 'string') { const i = ids.indexOf(v); return [i >= 0 && ids.length > 1 ? ids[(i + 1) % ids.length] : v + 'x']; }
+        if (Array.isArray(v)) return v.length ? [v.slice(0, -1), v.concat([structuredClone(v[v.length - 1])])] : (ids.length ? [[ids[0]]] : []);
+        if (v && typeof v === 'object') {
+          const k = ids.find((id) => !(id in v)), vals = Object.values(v);
+          return k ? [Object.assign({}, v, { [k]: vals.length ? structuredClone(vals[0]) : 1 })] : [];
+        }
+        return [];
+      };
+      const changes = [];
+      const walk = (v, path) => {
+        if (path.length) variants(v).forEach((nv) => changes.push([path, nv]));
+        if (path.length < 3 && v && typeof v === 'object') {
+          const keys = Array.isArray(v) ? [...new Set([0, v.length - 1])].filter((i) => i >= 0 && i < v.length) : Object.keys(v);
+          keys.forEach((k) => { if (path.length || k !== 'dealId') walk(v[k], path.concat(String(k))); });
+        }
+      };
+      walk(st.shared || {}, []);
+      changes.slice(0, 800).forEach(([path, nv]) => {
+        const st2 = structuredClone(st);
+        let o = st2.shared;
+        path.slice(0, -1).forEach((k) => { o = o[k]; });
+        o[path[path.length - 1]] = nv;
+        out.tried++;
+        let s = sign(st2), f = draw(st2);
+        if (twice && s !== null && f !== null) { s = sign(st2); f = draw(st2); }
+        if (f === null || s === null) { out.threw++; return; }
+        if (f === f0) return;
+        out.seen++;
+        const name = norm(path).join('.');
+        if (s === s0 && !allowed(norm(path)) && !flagged.has(name)) { flagged.add(name); out.bad.push('shared.' + name + ' (' + where + ')'); }
+      });
+    });
+  } finally {
+    Date.now = held.now;
+    performance.now = held.pnow;
+    Math.random = held.rnd;
+    if (held.mf) motionFirst = held.mf;
+    Object.defineProperty(Room, 'state', held.room);
+  }
+  return out;
+}; 1`;
+// What a game's frame draws and its sig may leave out. Paths under `shared` ('*' for any one key; an
+// entry covers everything under it). Two kinds, kept apart:
+//  - PAINTED: after() keeps it current on the frame already there (named, with what paints it);
+//  - the rest never change on their own: fixed by the lobby or the deal (settings, rounds, roster,
+//    order, the board's size), or changed only together with something the sig carries (its move
+//    or turn counter, the round, the phase, the last event's seq, the board). A one-field change is
+//    a state the server never sends. Established on 12 Dec 2026 by playing every room game through
+//    with the leak check's drivers (rooms-worker/test/leaks.mjs) and comparing every two states the
+//    screen was sent in a row: no field here changed the frame while the sig stayed the same, apart
+//    from the PAINTED ones. A field drawn and dropped from a sig later is not here, so it fails.
+const RACE_FIXED = ['race', 'rounds', 'settings'];   // the race kinds share raceTvSig; all fixed by the lobby
+const TOUR = ['tour.champion', 'tour.names.*', 'tour.rounds', 'tour.runnerUp', 'tour.semis'];   // a tournament's cards: tourSig carries every match
+const TV_SIG_ALLOW = {
+  bank: ['cards.*', 'cash.*', 'events', 'jail', 'landed.pid', 'landed.sq', 'lapped', 'lastLap', 'out', 'own.*.by', 'own.*.lvl', 'own.*.mort', 'places', 'pos.*', 'seats', 'settings.firstLap', 'settings.highRent', 'settings.oneDie', 'tokens.*', 'turn.pid', 'worth.*'],
+  battleship: ['games.*.seats', ...TOUR],
+  blockway: ['last.after.*', 'last.auto', 'last.before.*', 'last.hit.seat', 'last.jump', 'last.kind', 'last.seat', 'left', 'multi', 'pos', 'result.draw', 'result.reason', 'result.winner', 'result.winnerName', 'seatNames.*', 'sides', 'streak.n', 'walls', 'way', 'games.*.left', 'games.*.pos', 'games.*.seats', 'games.*.sides', 'games.*.walls', ...TOUR],
+  boggle: ['gained.*', 'grid', 'lang', 'reveal.*', 'roster', 'rounds', 'scores.*', 'size', 'total'],
+  // PAINTED: heat, by bombRoomCharacter → bombCharHeat in after() (the fuse, the urgent card).
+  bomb: ['board', 'heat', 'holderName', 'loserName', 'order'],
+  box: ['bidEndsAt', 'boxes', 'finale', 'nextAt', 'offer.amount', 'offer.endsAt', 'offer.winnerId', 'openAt', 'opened', 'order', 'result.kind', 'result.showMs', 'roster', 'talkEndsAt'],
+  // PAINTED: score, by the rink's loop (data-bmp-score) while the ball is played.
+  bumper: ['colors.*', 'cpu', 'reported', 'score.blue', 'score.red', 'settings.mode', 'winner'],
+  buzzer: ['board', 'buzzes'],
+  chairs: ['best.name', 'loserName', 'places', 'roster', 'sits.*.name'],
+  chameleon: ['blamedName', 'board', 'category', 'chameleonId', 'chameleonName', 'order', 'secretIndex', 'secretWord', 'vote.eligible', 'vote.results', 'vote.totalVotes', 'vote.voted.*', 'words'],
+  chess: ['games.*.seats', ...TOUR],
+  chess4: ['settings.mode'],
+  codenames: ['board.*.colour', 'endReason', 'log.*.colour', 'log.*.count', 'log.*.team', 'log.*.type', 'log.*.word', 'remaining.blue', 'remaining.red'],
+  connect4: ['auto.col', 'auto.pid', 'cols', 'grid', 'last.col', 'last.row', 'relay', 'result.draw', 'result.winner', 'result.winnerName', 'rows', 'seatNames.*', 'seats', 'starts', 'streak.n', 'turn', 'win', 'games.*.cols', 'games.*.grid', 'games.*.rows', 'games.*.seats', 'games.*.turn', ...TOUR],
+  connections: RACE_FIXED,
+  darkroom: ['hearts'],
+  domino: ['board.*.name', 'board.*.score', 'drawing', 'events.*.forced', 'events.*.pid', 'events.*.tile', 'events.*.type', 'winner'],
+  dots: ['boxes', 'count', 'last.boxes', 'last.edge', 'last.run', 'last.runEnd', 'last.seat', 'lines', 'result.draw', 'result.winnerName', 'seatNames.*', 'seats', 'size', 'streak.n', 'turn'],
+  doubt: ['decks', 'events', 'winners'],
+  drawguess: ['drawerName', 'hint', 'word'],
+  emoji: ['answer', 'board', 'card.c', 'card.e', 'feed.*.name', 'feed.*.right', 'feed.*.text', 'maxTries', 'order', 'pub.c', 'pub.e', 'pub.k', 'rounds', 'seconds', 'setterName', 'solved.*', 'total'],
+  estimation: ['bid.n', 'bid.s', 'caller', 'dealer', 'events', 'high.k', 'high.n', 'high.s', 'history', 'mult', 'results.allMissed', 'results.bid.n', 'results.bid.s', 'results.caller', 'results.calls', 'results.dash.*', 'results.levels', 'results.mult', 'results.over', 'results.points', 'results.risk', 'results.round', 'results.speed', 'results.took', 'risk', 'speed', 'totals', 'trump', 'winners'],
+  exact: ['best', 'board', 'maxLives', 'order.attr', 'order.fresh', 'order.kind', 'order.n', 'order.seq', 'order.want', 'reached', 'record', 'result.bad', 'result.final', 'result.levelBefore', 'result.ok', 'result.short', 'result.sum', 'result.total'],
+  fakeartist: ['board', 'colors.*', 'currentDrawerId', 'drawerOrder', 'fakeCaught', 'fakeGuessWord', 'fakeId', 'secretWord', 'totalRounds', 'vote.phase', 'vote.results', 'vote.totalVotes'],
+  fibbage: ['board', 'question', 'roster.*', 'submitted.*', 'sure', 'truth', 'truthId', 'vote.eligible.*', 'vote.options', 'vote.results', 'vote.voted.*'],
+  fiveseconds: ['board', 'lastPrompt', 'prompt', 'rounds', 'turnId', 'turnName', 'verdict'],
+  flags: ['hardest.avg', 'hardest.of', 'hardest.reveal.code', 'hardest.setterName', 'hardest.solved', 'maxTries', 'order', 'pub.clue', 'pub.flag', 'rounds', 'setterName'],
+  guessnum: ['hardest.avg', 'hardest.of', 'hardest.reveal.n', 'hardest.setterName', 'hardest.solved', 'maxTries', 'order', 'pub.max', 'rounds', 'setterName'],
+  guesswho: ['asks', 'faces', 'log.*.face', 'log.*.kind', 'log.*.seat', 'result.loserName', 'result.reason', 'result.winner', 'result.winnerName', 'reveal', 'seatNames.*', 'seats.*', 'settings.teams', 'streak.n', 'games.*.faces', 'games.*.seats', ...TOUR],
+  hangman: ['captainName', 'cat', 'gt', 'len', 'max', 'order', 'rounds', 'setterName', 'shape'],
+  // PAINTED: endsAt, by hrAfter's pencil clock, which reads the live deadline («خلّصت» moves it).
+  hear: ['avg', 'descPts', 'drawings', 'endsAt', 'gained', 'order', 'pic.kind', 'pic.s', 'pic.thing', 'roster', 'rounds', 'seconds', 'turn', 'vote.eligible'],
+  herd: ['board', 'groups.*.label', 'groups.*.names', 'majorityKey', 'roster', 'submitted.*', 'target'],
+  hesba: ['board', 'nums', 'result.exact', 'result.off', 'result.v', 'result.way', 'result.wayOf', 'result.winners', 'rounds', 'target'],
+  // PAINTED: right (the signs, the front row, the last one), by dndPaint in after().
+  hum: ['choices.*.s', 'choices.*.t', 'gained.*', 'right', 'rounds', 'skipped', 'song.s', 'song.t'],
+  imposter: ['board', 'category', 'guesserName', 'options', 'pairOther', 'pointIds', 'secretWord', 'spyIds', 'vote.eligible.*', 'vote.phase', 'vote.results', 'vote.totalVotes', 'vote.voted.*'],
+  justone: ['clues', 'guesserId', 'guesserName', 'removedCount', 'roster.*', 'score', 'secretWord', 'submitted.*'],
+  laser: ['awards', 'board', 'lastKills', 'map', 'nTeams', 'opts.ghosts', 'opts.hearts', 'roster', 'roundKills', 'winners'],
+  ludo: ['events', 'turn.dice', 'turn.pid', 'turn.stage'],
+  mafia: ['alive.*', 'board', 'mode', 'news.id', 'news.kind', 'news.name', 'news.role', 'out', 'roles', 'roster', 'story', 'vote.eligible', 'vote.results', 'vote.voted.*'],
+  mind: ['last.name', 'livesMax', 'lost.card', 'lost.missed', 'lost.who', 'roster'],
+  mines: RACE_FIXED,
+  monkey: ['board', 'letters', 'mode', 'timer', 'turnName'],
+  mostlikely: ['board', 'prompt', 'scattered', 'vote.eligible.*', 'vote.results', 'vote.totalVotes', 'vote.voted.*'],
+  nonogram: RACE_FIXED,
+  // PAINTED: aim.pos, by omLive in after() (a lift changes no frame: the file's header). The log's
+  // events are in the sig by the last one's seq.
+  oldmaid: ['aim.pos', 'events', 'pairs', 'reveal.cards', 'reveal.pid', 'thrown.*.cards'],
+  pinpoint: RACE_FIXED,
+  proverbs: ['answer', 'board', 'card.p', 'choices', 'feed.*.right', 'gained.*', 'order', 'seconds', 'solved.*', 'total'],
+  queens: RACE_FIXED,
+  reaction: ['outRound', 'points', 'roster', 'rounds', 'rows.*.foul', 'rows.*.name', 'rows.*.out', 'rows.*.pts', 'rows.*.win', 'settings.fakes', 'settings.focus'],
+  screw: ['board', 'events'],
+  skull: ['colors.*', 'events', 'flowers.*', 'guessPts', 'hands.*', 'nextAt', 'order', 'total', 'why'],
+  // Held to snkServerSig too (TV_SIG_ALSO): its after() swaps the side column on it.
+  snakes: ['colors.*', 'events', 'places', 'pos.*', 'teamPlaces', 'teams', 'theme', 'turn.pid'],
+  spyfall: ['board', 'guesserId', 'guesserName', 'location', 'locations', 'spyIds', 'spyNames', 'vote.eligible', 'vote.results', 'vote.totalVotes', 'vote.voted.*'],
+  // PAINTED: fill, by stopBusFillNoteSync, and endsAt, by the stop's clock (startStopRoomClock).
+  stop: ['cats', 'endsAt', 'fill', 'roster', 'rounds', 'submitted.*'],
+  strands: RACE_FIXED,
+  streak: RACE_FIXED,
+  sudoku: RACE_FIXED,
+  tango: RACE_FIXED,
+  telephone: ['chain.ownerName', 'chain.stepCount', 'chain.steps', 'chainCount', 'kind', 'roster', 'seconds', 'steps', 'submitted.*', 'summary'],
+  timeline: ['board', 'ended', 'last.name', 'last.right', 'last.text', 'last.y', 'order', 'timeline.*.text', 'timeline.*.y', 'turnName', 'winnerNames'],
+  trivia: ['answered.*', 'board', 'choiceCounts', 'choices', 'correctAnswer', 'fastest.n', 'fastest.name', 'gained.*', 'order', 'question', 'roster.*', 'seconds', 'totalQuestions'],
+  twotruths: ['bestLiar.n', 'bestLiar.name', 'board', 'caught', 'fooled', 'items', 'lieIndex', 'order', 'roster', 'subjectName', 'submitted.*', 'vote.eligible', 'vote.voted.*'],
+  uno: ['board', 'events', 'pile.*.k'],
+  // PAINTED: sides.*.open (the padlocks), and the card over the attic, by vtTvPaint in after().
+  vault: ['locks.*.i', 'result.explain', 'settings.mistakes', 'settings.win', 'sides.*.open', 'way'],
+  whoami: ['all', 'board'],
+  // PAINTED: sketch, by witAfter while it is drawn (the sig carries sketchN from the vote on).
+  witness: ['crime', 'drawEndsAt', 'gained', 'lineup', 'lookEndsAt', 'lookMs', 'match.blank', 'match.feats', 'match.pct', 'match.won', 'order', 'picks', 'right', 'roster', 'rounds', 'settings.harder', 'sketch', 'turn', 'vote.eligible', 'voteEndsAt'],
+  wordle: ['hardest.avg', 'hardest.of', 'hardest.reveal.word', 'hardest.setterName', 'hardest.solved', 'maxTries', 'order', 'pub.len', 'rounds', 'setterName'],
+  wordwheel: RACE_FIXED,
+  wouldyou: ['vote.eligible.*', 'vote.options', 'vote.results', 'vote.totalVotes', 'vote.voted.*'],
+  xo: ['big', 'cells', 'last.cell', 'last.took', 'minis', 'result.draw', 'result.winnerName', 'seatNames.*', 'seats', 'send', 'streak.n', 'turn', 'win']
+};
+// Games whose after() repaints part of the frame in place, keyed by a signature of its own: the
+// function that makes it (a global of the game's chunk, called with the state).
+const TV_SIG_ALSO = {
+  snakes: 'snkServerSig'        // its sig is the frame's shape; after() swaps the side column on snkServerSig
+};
+// TV frames that draw nothing from `shared` (they send the table to its phones): no change shows.
+// Their frame is an empty stage that after() fills (the board, the side column) or the rink's canvas.
+const TV_SIG_STILL = ['battleship', 'bowling', 'bughouse', 'chess', 'handbrain', 'minigolf', 'votechess'];
+
 /* --- a room of five phones and a TV ------------------------------------------------------- */
 async function roomOfFive() {
   const shapes = [['host', 375, 812, 'ar', false], ['p2', 375, 812, 'en', true], ['p3', 667, 375, 'ar', false], ['p4', 390, 844, 'ar', true], ['p5', 1280, 720, 'en', false]];
@@ -461,6 +656,17 @@ if (ONLY.includes('rooms')) {
     try { before = g.frame(b.st, t); after = g.frame(Room.state, t); } catch (e) { return 'frame threw: ' + e.message; } finally { motionFirst = mf; }
     if (before === after) return 'the move changed nothing the TV draws';
     return el.dataset.sig !== b.sig ? '' : 'the TV kept its old frame (its sig leaves out what the move changed)'; })()`;
+  // Every room game's TV, not only the four with a move above (planted bug 10 of the audit of 11 Dec
+  // 2026): each state the TV was sent is changed one field of `shared` at a time, and a change that
+  // alters what `frame` draws while `sig` stays the same is a frame the screen would never redraw.
+  await ev(tv, TV_SIG_SWEEP);
+  const sweepProof = await ev(tv, `JSON.stringify(__tvSigSweep({ frame: (s) => JSON.stringify(s.shared), sig: () => '' }, [{ game: 'x', phase: 'playing', shared: { n: 1, w: 'a', on: true, list: [1, 2], by: { p1: 2 } } }], []))`);
+  check(JSON.parse(sweepProof || '{}').bad && JSON.parse(sweepProof).bad.length >= 5, 'the TV sig sweep catches a sig that leaves out what its frame draws', sweepProof);
+  const tvSeen = {};
+  const tvSee = async (game) => {
+    const st = await ev(tv, `Room.state && Room.state.game === ${JSON.stringify(game)} && Room.state.phase !== 'lobby' ? JSON.stringify(Room.state) : ''`);
+    if (st) (tvSeen[game] = tvSeen[game] || []).push(JSON.parse(st));
+  };
   for (const game of games) {
     const chose = await ev(host, `(async () => { try { await Room.act('chooseGame', { game: ${JSON.stringify(game)} }); return 'ok'; } catch (e) { return 'choose: ' + e.message; } })()`);
     if (PREP[game]) await PREP[game]();
@@ -482,6 +688,7 @@ if (ONLY.includes('rooms')) {
     const errs = all.flatMap((p) => takeErrors(p).map((e) => p.name + ': ' + e));
     check(started === 'ok' && !bad.length && !errs.length, `${game}: dealt, and every phone and the TV laid out without errors`,
       [started !== 'ok' ? started : '', ...bad, ...new Set(errs)].filter(Boolean).join('\n      '));
+    if (started === 'ok') await tvSee(game);
     if (started === 'ok' && TV_MOVES[game]) {
       await ev(tv, TV_BEFORE);
       const moved = await TV_MOVES[game]();
@@ -489,6 +696,17 @@ if (ONLY.includes('rooms')) {
       const redrawn = moved ? 'no move: ' + moved : await ev(tv, TV_AFTER);
       const moveErrs = all.flatMap((p) => takeErrors(p).map((e) => p.name + ': ' + e));
       check(!redrawn && !moveErrs.length, `${game}: a move redraws the TV, without errors`, [redrawn, ...new Set(moveErrs)].filter(Boolean).join('\n      '));
+      await tvSee(game);
+    }
+    // After the layout and error checks, so nothing the sweep draws can spoil them.
+    if (tvSeen[game]) {
+      const r = JSON.parse(await ev(tv, `JSON.stringify(TV_GAMES[${JSON.stringify(game)}] ? __tvSigSweep(TV_GAMES[${JSON.stringify(game)}], ${JSON.stringify(tvSeen[game])}, ${JSON.stringify(TV_SIG_ALLOW[game] || [])}, ${JSON.stringify(TV_SIG_ALSO[game] || '')}) : { none: 1 })`) || '{}');
+      if (!r.none) {
+        const why = (r.bad || []).concat(r.unstable || []);
+        // A sweep that changed nothing the frame draws looked at nothing (a TV that only says "look at your phones" aside).
+        if (!r.seen && !TV_SIG_STILL.includes(game)) why.push(`no change to its state changed its frame (${r.tried} tried, ${r.threw} threw)`);
+        check(!why.length, `${game}: the TV's sig changes whenever what its frame draws does (${r.tried} changes to ${tvSeen[game].length} state(s))`, why.slice(0, 12).join('\n      '));
+      }
     }
     await ev(host, `(async () => { try { await Room.act('backToHub', {}); } catch (e) {} return 1; })()`);
     if (AFTER[game]) await AFTER[game]();

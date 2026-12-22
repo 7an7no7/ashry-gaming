@@ -5,6 +5,7 @@
  *   node test-ui.mjs http://127.0.0.1:8797          another rooms server
  *   ONLY=screens,rooms,fixes,program,mission,site node test-ui.mjs  some parts only
  *   CHROME=/path/to/chrome                          where Chrome is, if not in the usual place
+ *   UI_MOTION=off                                     the same with the app's motion off (reduced motion)
  *   CHROME_ARGS="--no-sandbox"                      more flags for Chrome (GitHub's Linux runner)
  *   UI_SHOTS=folder                                 a screenshot of the screen at every ✗, there
  *
@@ -129,6 +130,11 @@ const profile = path.join(TMP, 'chrome');
 // CHROME_ARGS: GitHub's Ubuntu runner can't always give Chrome its sandbox (unprivileged user
 // namespaces are restricted there), so the workflow adds --no-sandbox; on a PC nothing is added.
 const chromeArgs = (process.env.CHROME_ARGS || '').split(/\s+/).filter(Boolean);
+// Motion is on, as on most phones, whatever this computer's own setting: Windows' «Animation effects»
+// off makes Chrome report reduced motion, and the test then passed here while GitHub's runners, with
+// motion on, failed the same build (12 Dec 2026).
+if (process.env.UI_MOTION !== 'off') chromeArgs.unshift('--force-prefers-no-reduced-motion');
+else chromeArgs.unshift('--force-prefers-reduced-motion');
 const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...chromeArgs, '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
 let wsUrl = null;
@@ -247,7 +253,12 @@ const SWEEP = `window.__uiCheck = function (root) {
   const W = window.innerWidth, issues = [];
   if (document.documentElement.scrollWidth > W + 1) issues.push('the page scrolls sideways (' + document.documentElement.scrollWidth + 'px)');
   const main = document.getElementById('shell-main');
+  // An endless spin (the ring of الكراسي الموسيقية while the music plays) is measured at its start: the
+  // empty corners of a square turned 45 degrees pass the edge, which nobody sees or can scroll to.
+  const spins = document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations === Infinity && a.playState === 'running' && !(a instanceof CSSAnimation)).map((a) => [a, a.currentTime]);
+  spins.forEach(([a]) => { a.currentTime = 0; });
   if (main && main.scrollWidth > main.clientWidth + 1 && getComputedStyle(main).overflowX !== 'visible') issues.push('the main area scrolls sideways');
+  spins.forEach(([a, at]) => { a.currentTime = at; });
   // Text that is only emoji or symbols carries its own size (GEMINI.md, Sweeping the UI).
   const onlySymbols = (s) => !/[\\p{L}\\p{N}]/u.test(s);
   (root || document).querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [onclick], [role=button]').forEach(el => {
@@ -279,6 +290,9 @@ const ALL_VIEWS = `(() => { const out = [], w = document.createTreeWalker(docume
   return out; })()`;
 const sweep = async (phone) => {
   await ev(phone, SWEEP);
+  // A move that ends (a tab's pane sliding in) is let finish first, 1.5 s at most: a fixed wait measured it mid-way.
+  await ev(phone, `Promise.race([new Promise((r) => setTimeout(r, 1500)), Promise.all(document.getAnimations()
+    .filter((a) => a.effect && a.effect.getTiming().iterations !== Infinity && a.playState === 'running').map((a) => a.finished.catch(() => 0)))]).then(() => 1)`);
   return ev(phone, `__uiCheck(document.getElementById('view-' + appState.currentView) || document.body)`);
 };
 const setLook = (phone, lang, dark) => ev(phone, `(() => {
@@ -388,21 +402,25 @@ if (ONLY.includes('screens')) {
 // one field of `shared` at a time (down to three keys deep: numbers +1, true/false flipped, strings
 // changed - a player's id to another player's -, arrays one item shorter or longer, a map one key
 // longer) and draws both; a change that alters the frame and leaves the sig as it was is a finding.
-// The clock, the dice and play-once motion are held still meanwhile, and Room.state reads the state
-// being drawn. `shared.dealId` is left alone: renderRoomTv's own sig carries it. A change that makes
+// The clock, the dice and motion are held still meanwhile, and Room.state reads the state being
+// drawn. Motion is off and the clock stands SETTLED ms ahead: a frame that remembers what it last
+// showed (ربع قرد's quarters, the bus driving off) would play the last change into the next one, and
+// a card in flight (أونو, الشايب) holds the sig until it lands - both blamed fields that were fine. `shared.dealId` is left alone: renderRoomTv's own sig carries it. A change that makes
 // frame or sig throw is counted, never a finding. Both the screen test and a harness run this text.
 const TV_SIG_SWEEP = `window.__tvSigSweep = function (g, states, allow, also) {
   const t = TRANSLATIONS[appState.lang] || {};
   const out = { tried: 0, threw: 0, seen: 0, bad: [], unstable: [] };
   // An entry allows its path and everything under it ('board' is board.*.score too).
   const allowed = (path) => allow.some((a) => { const x = a.split('.'); return x.length <= path.length && x.every((s, i) => s === '*' || s === path[i]); });
-  const held = { now: Date.now, pnow: performance.now, rnd: Math.random, mf: typeof motionFirst === 'function' ? motionFirst : null, room: Object.getOwnPropertyDescriptor(Room, 'state') };
-  const T0 = Date.now(), P0 = performance.now();
+  const held = { now: Date.now, pnow: performance.now, rnd: Math.random, mf: typeof motionFirst === 'function' ? motionFirst : null, mo: reducedMotion, room: Object.getOwnPropertyDescriptor(Room, 'state') };
+  const SETTLED = 10000;
+  const T0 = Date.now() + SETTLED, P0 = performance.now() + SETTLED;
   let cur = null, seed = 1;
   Date.now = () => T0;
   performance.now = () => P0;
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   if (held.mf) motionFirst = () => false;
+  reducedMotion = () => true;   // motionOff() reads it
   Object.defineProperty(Room, 'state', { get: () => cur, configurable: true });
   // Element ids a frame numbers from a running counter (an SVG's gradients: domChalk1, gw49s) are
   // named by their order in the frame, so two draws of one state read the same.
@@ -469,6 +487,7 @@ const TV_SIG_SWEEP = `window.__tvSigSweep = function (g, states, allow, also) {
     performance.now = held.pnow;
     Math.random = held.rnd;
     if (held.mf) motionFirst = held.mf;
+    reducedMotion = held.mo;
     Object.defineProperty(Room, 'state', held.room);
   }
   return out;
@@ -673,6 +692,7 @@ if (ONLY.includes('rooms')) {
     // The lobby on the host's phone: some games read the host's choices from it.
     await showRoom(host);
     await wait(600);
+    await chunkIn(host);   // من أنا؟'s words come with its code: Start pressed before it threw on a busy computer
     const started = chose !== 'ok' ? chose : await ev(host, `(async () => {
       const g = ROOM_GAMES[${JSON.stringify(game)}];
       try { await Room.act('start', g && g.startPayload ? g.startPayload() : {}); } catch (e) { return 'start: ' + e.message; }
@@ -1071,6 +1091,15 @@ if (ONLY.includes('program')) {
   await ev(host, `progMove(0, 2); 1`);
   const started = await ev(host, `(async () => { await progStart(); return Room.state.program ? Room.state.program.phase : 'none'; })()`);
   check(started === 'between', 'program: started from the builder', started);
+  // The table is held before each look at six screens: it lasts 10 s, and on a busy computer the next
+  // game had begun before the last one was looked at, or before a reloaded phone was back.
+  const hold = async (label) => {
+    const held = await ev(host, `(async () => {
+      try { await Room.act('programPause', { seq: Room.state.program.seq, on: true }); } catch (e) { return e.message; }
+      return Room.state.program.phase + (Room.state.program.paused ? ', paused' : ''); })()`);
+    check(held === 'between, paused', 'program: ' + label + ' can be paused', held);
+  };
+  await hold('the line-up');
   await wait(1500);
   const lookAll = async (label) => {
     const bad = [];
@@ -1091,9 +1120,10 @@ if (ONLY.includes('program')) {
   await wait(1500);
   await ev(host, `(async () => { await Room.act('programSkip', { seq: Room.state.program.seq }); return 1; })()`);
   await wait(1500);
-  await lookAll('the table between two games');
   const ring = await ev(tv, `!!document.querySelector('#view-room-tv .prog-ring [data-prog-count]')`);
   check(ring, 'program: the TV\'s next game has its countdown ring');
+  await hold('the table between two games');
+  await lookAll('the table between two games');
   // A reload between two games comes back to the table.
   await send('Page.reload', {}, phones[1].sessionId);
   await appUp(phones[1], 20000);

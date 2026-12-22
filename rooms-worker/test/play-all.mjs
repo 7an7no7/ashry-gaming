@@ -3954,6 +3954,28 @@ async function unoSeg() {
     let drewAndPassed = false;
     let stacked = false;
     let tookPile = false;
+    // A draw waiting on the player up: stack it if they can, or take it all.
+    const answerDraw = async (upBot) => {
+      const us = upBot.state.shared;
+      const hand = upBot.state.you.hand;
+      const waiting = us.pending.n;
+      const stack = hand.find((c) => unoFits(upBot.state, c));
+      const countWas = us.counts[upBot.pid];
+      if (stack) {
+        await upBot.must('play', unoPayload(upBot, stack, { seq: us.turnSeq, uno: hand.length === 2 }));
+        await unoSettle(players);
+        if (A.state.shared.phase === 'play') {
+          check(A.state.shared.pending && A.state.shared.pending.n === waiting + UNO.unoDrawOf(stack.k), 'uno: stacked, the draw grows and passes on');
+          stacked = true;
+        }
+      } else {
+        await upBot.must('take', { seq: us.turnSeq });
+        await unoSettle(players);
+        check(!A.state.shared.pending && upBot.state.shared.counts[upBot.pid] >= countWas + Math.min(waiting, 1) && A.state.shared.turn.pid !== upBot.pid,
+          'uno: taking the draw ends the turn');
+        tookPile = true;
+      }
+    };
     for (let n = 0; n < 800 && A.state.shared.phase === 'play'; n++) {
       await unoSettle(players);
       const st = A.state.shared;
@@ -3980,27 +4002,7 @@ async function unoSeg() {
         }
         continue;
       }
-      // A draw waiting on the player up: stack it if they can, or take it all.
-      if (us.pending) {
-        const waiting = us.pending.n;
-        const stack = hand.find((c) => unoFits(upBot.state, c));
-        const countWas = us.counts[upBot.pid];
-        if (stack) {
-          await upBot.must('play', unoPayload(upBot, stack, { seq: us.turnSeq, uno: hand.length === 2 }));
-          await unoSettle(players);
-          if (A.state.shared.phase === 'play') {
-            check(A.state.shared.pending && A.state.shared.pending.n === waiting + UNO.unoDrawOf(stack.k), 'uno: stacked, the draw grows and passes on');
-            stacked = true;
-          }
-        } else {
-          await upBot.must('take', { seq: us.turnSeq });
-          await unoSettle(players);
-          check(!A.state.shared.pending && upBot.state.shared.counts[upBot.pid] >= countWas + Math.min(waiting, 1) && A.state.shared.turn.pid !== upBot.pid,
-            'uno: taking the draw ends the turn');
-          tookPile = true;
-        }
-        continue;
-      }
+      if (us.pending) { await answerDraw(upBot); continue; }
       if (n % 15 === 0) check(unoNoLeak(players), 'uno: mid-round, no phone can read another hand');
       const res = await unoMove(players);
       if (res && !res.ok) { check(false, 'uno: a robot move was refused: ' + res.error); break; }
@@ -4068,7 +4070,12 @@ async function unoSeg() {
       }
     }
     check(offSeen, 'uno: a +2 without stacking came up');
-    check(stacked || tookPile, 'uno: a draw waiting was stacked or taken');
+    // The first round may end without a +2 played: games until one has been.
+    for (let game = 0; game < 30 && !stacked && !tookPile; game++) {
+      await unoPlayAgain({});
+      if (await unoPlayUntil(players, (st) => !!st.shared.pending && !!unoUp(players))) await answerDraw(unoUp(players));
+    }
+    check(stacked || tookPile, 'uno: a draw waiting was stacked or taken (within thirty games)');
 
     // Draw until you can play: a draw always ends on a card that fits (while the deck lasts).
     let untilSeen = false;
@@ -6372,26 +6379,47 @@ async function bughouseSeg() {
     // wait out the look by the server's own clock (startAt against its serverNow), as a phone does.
     await new Promise((res) => setTimeout(res, Math.max(0, (bs().startAt || 0) - (H.state.serverNow || Date.now())) + 300));
     // Each person moves on their own board whenever it is their turn; the bots answer on the server's clock.
+    // Dealt against each other on one board (a third of the deals), the two people are sent no piece until
+    // a computer player takes one: they play a stretch by the rules, and the seats are dealt again until
+    // each has a board of their own, where the drops come. (They used to play on for 45 s, thousands of
+    // moves, into the room's own limit on one phone.)
     const played = { moves: 0, drops: 0, captures: 0 };
-    let refused = 0;
-    const deadline = Date.now() + 45000;
-    while (Date.now() < deadline && bs().phase === 'play' && (played.moves < 12 || !played.drops)) {
-      let moved = false;
-      for (const b of people) {
-        const s = b.state.shared;
-        const k = s.seats.indexOf(b.pid);
-        const bd = s.boards[k >> 1];
-        if (s.phase !== 'play' || bd.g.turn !== (k & 1)) continue;
-        const drops = CHM.chessBugDrops(bd.g), moves = CHM.chessLegalMoves(bd.g);
-        const caps = moves.filter((m) => m.capture);
-        let r;
-        if (drops.length) { const d = drops[Math.floor(Math.random() * drops.length)]; r = await b.act('drop', { drop: d.drop, to: d.to, move: bd.moves }); if (r.ok) played.drops++; }
-        else if (moves.length) { const m = (caps.length ? caps : moves)[Math.floor(Math.random() * (caps.length || moves.length))]; r = await b.act('move', { from: m.from, to: m.to, promo: m.promo, move: bd.moves }); if (r.ok && m.capture) played.captures++; }
-        if (r && r.ok) { played.moves++; moved = true; } else if (r) refused++;
+    const refused = [];
+    const playOn = async (ms, enough) => {
+      const deadline = Date.now() + ms;
+      while (Date.now() < deadline && bs().phase === 'play' && !enough()) {
+        let moved = false;
+        for (const b of people) {
+          const s = b.state.shared;
+          const k = s.seats.indexOf(b.pid);
+          const bd = s.boards[k >> 1];
+          if (s.phase !== 'play' || bd.g.turn !== (k & 1)) continue;
+          const drops = CHM.chessBugDrops(bd.g), moves = CHM.chessLegalMoves(bd.g);
+          const caps = moves.filter((m) => m.capture);
+          let r;
+          if (drops.length) { const d = drops[Math.floor(Math.random() * drops.length)]; r = await b.act('drop', { drop: d.drop, to: d.to, move: bd.moves }); if (r.ok) played.drops++; }
+          else if (moves.length) { const m = (caps.length ? caps : moves)[Math.floor(Math.random() * (caps.length || moves.length))]; r = await b.act('move', { from: m.from, to: m.to, promo: m.promo, move: bd.moves }); if (r.ok && m.capture) played.captures++; }
+          if (r && r.ok) { played.moves++; moved = true; }
+          // The room's limit on one phone (MOVE_LIMIT, room.js) is about the robot's speed: wait, as must() does.
+          else if (r && r.error !== 'على مهلك شوية') refused.push(`${r.error} (board ${k >> 1}, seat ${k}, move ${bd.moves}, now ${b.state.shared.boards[k >> 1].moves}, ${b.state.shared.phase})`);
+        }
+        if (!moved) await new Promise((res) => setTimeout(res, 250));
       }
-      if (!moved) await new Promise((res) => setTimeout(res, 250));
+    };
+    const facing = () => seatOf(H) >> 1 === seatOf(J) >> 1;
+    for (let deal = 0; deal < 30 && facing(); deal++) {
+      const from = played.moves;
+      await playOn(15000, () => played.moves - from >= 40);
+      await H.must('backToHub');
+      await H.must('chooseGame', { game: 'bughouse' });
+      await H.must('start', { clock: '5+0', botNames: ['زيزو', 'بندق'] });
+      await all(people.concat([S]), (s) => s.game === 'bughouse' && s.shared.phase === 'play' && s.shared.boards.every((bd) => bd.moves === 0), 'bughouse: dealt again');
+      await new Promise((res) => setTimeout(res, Math.max(0, (bs().startAt || 0) - (H.state.serverNow || Date.now())) + 300));
     }
-    check(!refused && played.moves >= 6, `bughouse: every move and drop the phones made by the rules was taken (${played.moves} moves, ${played.drops} drops, ${played.captures} captures)`);
+    check(!facing(), 'bughouse: the two people each on a board of their own (within thirty deals)');
+    const from = played.moves;
+    await playOn(45000, () => played.moves - from >= 12 && played.drops);
+    check(!refused.length && played.moves >= 6, `bughouse: every move and drop the phones made by the rules was taken (${played.moves} moves, ${played.drops} drops, ${played.captures} captures)${refused.length ? ': ' + refused.length + ' refused, ' + refused.slice(0, 3).join('; ') : ''}`);
     const s1 = bs();
     const botSeats = s1.seats.map((id, k) => (H.state.players.some((p) => p.id === id && p.bot) ? k : -1)).filter((k) => k >= 0);
     check(botSeats.some((k) => s1.boards[k >> 1].sans.length > (k & 1)), 'bughouse: the computer players move on their own, on the server');

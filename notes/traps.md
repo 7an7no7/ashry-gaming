@@ -213,7 +213,10 @@ lands without its motion: a screenshot "mid-move" shows the move done. Emulate
 `prefers-reduced-motion: no-preference` (`Emulation.setEmulatedMedia`), and
 to photograph a 3D move mid-way replace the page's `performance.now` and
 `requestAnimationFrame` with a manual clock in the test (virtual time did not
-hold it).
+hold it). The headed and headless Chrome of a PC follow Windows' «Animation
+effects» switch, GitHub's runners don't: the release of 12 Dec 2026 passed the
+screen test here with motion off and failed there with it on. `test-ui.mjs`
+starts Chrome with motion on since 22 Dec 2026 (`UI_MOTION=off` for the other).
 
 **A vote on a chess board must give the piece back.** The chess board's
 drag leaves a dropped piece on its new square when `onDrop` says it was

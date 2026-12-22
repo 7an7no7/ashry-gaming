@@ -125,6 +125,10 @@ check now, and two flaky checks were made steady:
   the TV must be redrawn whenever its own frame of the state changed (a sig without the
   word counts passed). Only those four games: the generic check needs a move per game.
 
+**22 Dec 2026:** the sweep (`__tvSigSweep`) looks at settled frames only (motion off, the clock
+10 s ahead); don't run `test:rules` while a suite uses `npm run dev`: it rebuilds
+`generated/rules.js`, and the server restarts under the test.
+
 ## Times (this PC, local rooms server on its own port, 30 Sep 2026)
 
 | suite | before (one process) | after (4 at a time) |
